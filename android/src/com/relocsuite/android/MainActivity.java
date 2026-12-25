@@ -50,7 +50,7 @@ public final class MainActivity extends Activity {
     private static final int C_RED = Color.rgb(220, 38, 38);
 
     private EditText latInput, lngInput, altInput;
-    private TextView statusText, routeInfo, moduleStatus;
+    private TextView statusText, moduleStatus;
     private Store store;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private final Runnable statusTicker = new Runnable() {
@@ -59,7 +59,6 @@ public final class MainActivity extends Activity {
             uiHandler.postDelayed(this, 2000L);
         }
     };
-    private final java.util.ArrayList<double[]> route = new java.util.ArrayList<>();
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -67,7 +66,6 @@ public final class MainActivity extends Activity {
         requestLocationPermission();
         buildUi();
         loadTarget();
-        loadRoute();
         refreshStatus();
         uiHandler.post(statusTicker);
         handleIntent(getIntent());
@@ -204,25 +202,18 @@ public final class MainActivity extends Activity {
         coordCard.addView(buttons);
         LinearLayout b2 = row();
         b2.addView(secondary("保存收藏", v -> saveFavorite()));
-        b2.addView(secondary("加入路线", v -> addRoutePoint()));
         b2.addView(secondary("设为模拟位置应用", v -> openDeveloperOptions(this, "mock")));
+        b2.addView(secondary("应用信息", v -> openAppDetail(this)));
         coordCard.addView(b2);
         root.addView(coordCard, mm(0, 0, 0, 12));
 
-        // Status card
-        LinearLayout statusCard = card();
+        // Status + LSPosed / VM module card
+        LinearLayout moduleCard = card();
+        moduleCard.addView(title("运行状态 / LSPosed 模块", 16, C_TEXT));
+        moduleCard.addView(spacer(6));
         statusText = body("", C_TEXT);
         statusText.setLineSpacing(dp(4), 1f);
-        statusCard.addView(statusText);
-        LinearLayout b3 = row();
-        b3.addView(secondary("应用信息", v -> openAppDetail(this)));
-        b3.addView(secondary("检查更新", v -> checkUpdate()));
-        statusCard.addView(b3);
-        root.addView(statusCard, mm(0, 0, 0, 12));
-
-        // Xposed / VM module status card
-        LinearLayout moduleCard = card();
-        moduleCard.addView(title("LSPosed 模块 / 光速虚拟机", 16, C_TEXT));
+        moduleCard.addView(statusText);
         moduleCard.addView(spacer(6));
         moduleStatus = body("", C_MUTED);
         moduleStatus.setLineSpacing(dp(3), 1f);
@@ -233,24 +224,11 @@ public final class MainActivity extends Activity {
         moduleCard.addView(bm);
         root.addView(moduleCard, mm(0, 0, 0, 12));
 
-        // Route card
-        LinearLayout routeCard = card();
-        routeCard.addView(title("路线模拟", 16, C_TEXT));
-        routeCard.addView(spacer(6));
-        routeInfo = body("", C_MUTED);
-        routeCard.addView(routeInfo);
-        LinearLayout b4 = row();
-        b4.addView(secondary("添加当前点", v -> addRoutePoint()));
-        b4.addView(secondary("清空路线", v -> { route.clear(); saveRoute(); }));
-        b4.addView(primary("开始路线", v -> startRoute()));
-        routeCard.addView(b4);
-        root.addView(routeCard, mm(0, 0, 0, 12));
-
         // Tips card
         LinearLayout tipCard = card();
         tipCard.addView(title("使用提示", 15, C_TEXT));
         tipCard.addView(spacer(4));
-        tipCard.addView(body("1. 光速虚拟机内使用：先在 LSPosed 中启用「定位工作台」模块，并勾选微信等目标应用，然后重启目标应用。\n2. 地图选点后点「确认」即激活模块；模块会在目标应用进程内替换定位，无需在系统里选模拟位置应用。\n3. 普通手机使用：在「开发者选项 → 选择模拟位置信息应用」选择「定位工作台」后开始模拟。\n4. 仅用于自有设备的功能测试与学习，部分应用会检测模拟标记或传感器。", C_MUTED));
+        tipCard.addView(body("1. 光速虚拟机内使用：先在 LSPosed 中启用「定位工作台」模块，并勾选微信等目标应用，然后重启目标应用。\n2. 地图选点后点「确认」即激活模块；模块会在目标应用进程内替换定位，无需在系统里选模拟位置应用。\n3. 普通手机使用：在「开发者选项 → 选择模拟位置信息应用」选择「定位工作台」后开始模拟。\n4. 仅用于自有设备的功能测试与学习。", C_MUTED));
         root.addView(tipCard, mm(0, 0, 0, 0));
     }
 
@@ -401,44 +379,6 @@ public final class MainActivity extends Activity {
         lngInput.setText(String.format(Locale.US, "%.6f", store.lng()));
     }
 
-    private void loadRoute() {
-        route.clear();
-        String json = store.route();
-        try {
-            JSONArray arr = new JSONArray(json);
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject o = arr.getJSONObject(i);
-                route.add(new double[] { o.getDouble("lat"), o.getDouble("lng") });
-            }
-        } catch (Exception ignored) {}
-        updateRouteInfo();
-    }
-
-    private void saveRoute() {
-        JSONArray arr = new JSONArray();
-        try {
-            for (double[] p : route) {
-                JSONObject o = new JSONObject();
-                o.put("lat", p[0]); o.put("lng", p[1]);
-                arr.put(o);
-            }
-        } catch (Exception ignored) {}
-        store.setRoute(arr.toString());
-        updateRouteInfo();
-    }
-
-    private void updateRouteInfo() {
-        routeInfo.setText(route.size() + " 个路线点" + (route.size() > 0 ? " · 第 1 点 " + String.format(Locale.US, "%.5f, %.5f", route.get(0)[0], route.get(0)[1]) : ""));
-    }
-
-    private void addRoutePoint() {
-        double la = lat(), ln = lng();
-        if (!valid(la, ln)) { toast("坐标无效"); return; }
-        route.add(new double[] { la, ln });
-        saveRoute();
-        toast("已添加路线点 #" + route.size());
-    }
-
     private static boolean valid(double la, double ln) {
         return !Double.isNaN(la) && !Double.isNaN(ln) && la >= -90 && la <= 90 && ln >= -180 && ln <= 180;
     }
@@ -476,19 +416,6 @@ public final class MainActivity extends Activity {
             store.setFavorites(arr.toString());
             toast("已保存收藏（共 " + arr.length() + " 个）");
         } catch (Exception e) { toast("保存失败"); }
-    }
-
-    private void startRoute() {
-        if (route.size() < 2) { toast("至少需要 2 个路线点"); return; }
-        new Thread(() -> {
-            for (int i = 0; i < route.size(); i++) {
-                double[] p = route.get(i);
-                Intent svc = MockLocationService.startIntent(this, p[0], p[1], null);
-                if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc); else startService(svc);
-                try { Thread.sleep(2000L); } catch (InterruptedException e) { break; }
-            }
-        }).start();
-        toast("路线回放中（每点 2 秒）");
     }
 
     private void refreshStatus() {

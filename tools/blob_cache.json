@@ -8,8 +8,8 @@
   "size": 364
  },
  "README.md": {
-  "sha": "04520e247029f64faee1079bc06a8a15de83c12b",
-  "size": 8543
+  "sha": "06548ef8747c98c3a52d7df1232934c52a739ae7",
+  "size": 8710
  },
  "android/AndroidManifest.xml": {
   "sha": "bf9008d7604b461ccc6e154296db6b6383e0a58a",
@@ -36,16 +36,16 @@
   "size": 117
  },
  "android/src/com/relocsuite/android/MainActivity.java": {
-  "sha": "1939119fb37a66f3cdc297760a4553a1e8363dd5",
-  "size": 25021
+  "sha": "1b797bf0af36fbb078a77f3300a9f27e79d010bc",
+  "size": 24626
  },
  "android/src/com/relocsuite/android/MockStatus.java": {
   "sha": "83de43e337fb61ad9cee8c3dfead593fda6b7f67",
   "size": 1842
  },
  "android/src/com/relocsuite/android/Store.java": {
-  "sha": "0c0fb3f4f6bcc2341d1a9c524d94c57b276cfa9d",
-  "size": 1629
+  "sha": "3f0033dc1d3c66d4f6eee00ac8fe688490020319",
+  "size": 2094
  },
  "android/src/com/relocsuite/android/receiver/LocationCommandReceiver.java": {
   "sha": "82b0edc65b5966a6371278759ea7a787f2cb32f2",
@@ -104,8 +104,8 @@
   "size": 12799
  },
  "ios/RelocSuite/RelocSuiteApp.swift": {
-  "sha": "000ead521e527535de78215725dc5c2fee6cb025",
-  "size": 1149
+  "sha": "35a5e0c2c8a8e4a82472eb16eaf3b1e7742a4d22",
+  "size": 962
  },
  "ios/project.yml": {
   "sha": "b27debe9ed6fce000fc48b2971ee03bab7456c90",
@@ -156,8 +156,8 @@
   "size": 3383
  },
  "windows/RelocSuite/RelocSuite.csproj": {
-  "sha": "85a39ddfbaa86b90820755c3f1592fb32f718639",
-  "size": 1025
+  "sha": "108d43d8e52c3e6e9e39f481b96b4fc87aae8d56",
+  "size": 1023
  },
  "windows/RelocSuite/Store.cs": {
   "sha": "183171a2ce1bcc27edac250aad0f9da01ec30f39",
@@ -208,8 +208,8 @@
   "size": 7363
  },
  "tools/blob_cache.json": {
-  "sha": "38a5098896fb97bba54836e63d46dbfc9f3c0457",
-  "size": 6216
+  "sha": "bd43c769c6b016878ca399f79d57011a92edf470",
+  "size": 6936
  },
  "tools/push_repo.py": {
   "sha": "9f8ba74c7a040221596b0de3ea6842e6aecba0d6",
@@ -232,11 +232,11 @@
   "size": 193
  },
  "android/src/com/relocsuite/android/provider/LocationProvider.java": {
-  "sha": "4fffb088c6b69d252ef6badbb5b7502e43edbcab",
-  "size": 1715
+  "sha": "446211fb095b13773464ba3d419598bf6dd44df6",
+  "size": 2198
  },
  "android/src/com/relocsuite/android/xposed/XposedEntry.java": {
-  "sha": "7525c192a7960bd40f29cc8073879a434390f60a",
-  "size": 16201
+  "sha": "87e6046f1bcea478c9f81a48b3cfb67a00dce67f",
+  "size": 19174
  }
 }

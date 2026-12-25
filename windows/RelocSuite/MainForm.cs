@@ -76,7 +76,6 @@ public sealed class MainForm : Form
         BuildShell();
         BuildPositionPage();
         BuildFavoritesPage();
-        BuildRoutePage();
         BuildDevicesPage();
         BuildSettingsPage();
         ShowPage(0);
@@ -109,7 +108,7 @@ public sealed class MainForm : Form
         side.Controls.Add(navHost);
         navHost.BringToFront();
 
-        var items = new[] { ("⌖  定位", "定位与坐标"), ("★  收藏", "收藏地点"), ("⇄  路线", "路线模拟"), ("⛓  设备", "设备与模拟"), ("⚙  设置", "工具与设置") };
+        var items = new[] { ("⌖  定位", "定位与坐标"), ("★  收藏", "收藏地点"), ("⛓  设备", "设备与模拟"), ("⚙  设置", "工具与设置") };
         for (var i = 0; i < items.Length; i++)
         {
             var idx = i;
@@ -151,12 +150,11 @@ public sealed class MainForm : Form
             _navButtons[i].BackColor = i == index ? CardBg : PanelBg;
             _navButtons[i].ForeColor = i == index ? Accent : TextCol;
         }
-        var titles = new[] { "定位与坐标", "收藏地点", "路线模拟", "设备与模拟", "工具与设置" };
+        var titles = new[] { "定位与坐标", "收藏地点", "设备与模拟", "工具与设置" };
         var subs = new[]
         {
             "输入坐标、转换坐标系、保存收藏、发送到 Android 或 iOS",
             "常用位置收藏，双击可载入到定位页",
-            "多航点路线，按速度模拟移动；Android 实时广播，iOS 用 GPX 回放",
             "通过 adb 控制 Android，通过 pymobiledevice3 控制 iPhone 开发者定位",
             "备份、GPX 导入导出、外部工具路径与日志"
         };
@@ -258,8 +256,7 @@ public sealed class MainForm : Form
             SetClick(Btn("复制 reloc:// 分享链接"), CopyShareLink),
             SetClick(Btn("在 OpenStreetMap 打开"), OpenMap),
             SetClick(Btn("在高德地图打开"), OpenAmap),
-            SetClick(Btn("保存为收藏"), SaveFavorite),
-            SetClick(Btn("加入当前路线"), AddToRoute)
+            SetClick(Btn("保存为收藏"), SaveFavorite)
         );
         grid.Controls.Add(actions, 0, 3);
         grid.SetColumnSpan(actions, 4);
@@ -920,8 +917,6 @@ public sealed class MainForm : Form
         stack.Controls.Add(Row(
             SetClick(Btn("导出备份 JSON…", true), ExportBackup),
             SetClick(Btn("导入备份 JSON…"), ImportBackup),
-            SetClick(Btn("导出 GPX…"), ExportGpx),
-            SetClick(Btn("导入 GPX…"), ImportGpx),
             SetClick(Btn("打开数据目录"), () => Process.Start(new ProcessStartInfo(AppPaths.DataDir) { UseShellExecute = true })),
             SetClick(Btn("打开 toolkit 目录"), () => { Directory.CreateDirectory(AppPaths.ToolkitDir); Process.Start(new ProcessStartInfo(AppPaths.ToolkitDir) { UseShellExecute = true }); }),
             SetClick(Btn("检查更新", true), CheckUpdate)
@@ -1066,7 +1061,7 @@ public sealed class MainForm : Form
         if (pts.Count == 0) { Log("GPX 中没有有效坐标点。"); return; }
         _currentRoute = pts.Select(x => new RoutePoint { Lat = x.Lat, Lng = x.Lng, Datum = "WGS-84" }).ToList();
         if (pts.Count > 0) { _latBox.Text = Geo.Format(pts[0].Lat); _lngBox.Text = Geo.Format(pts[0].Lng); _datumBox.SelectedIndex = 0; UpdateConverted(); }
-        RefreshRoutePoints(); ShowPage(2);
+        RefreshRoutePoints(); ShowPage(0);
         Log($"已导入 GPX：{pts.Count} 个点。");
     }
 

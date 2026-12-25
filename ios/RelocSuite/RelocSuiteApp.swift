@@ -16,12 +16,9 @@ struct RelocSuiteApp: App {
                 FavoritesView(store: store)
                     .tabItem { Label("收藏", systemImage: "star.fill") }
                     .tag(1)
-                RouteView(store: store)
-                    .tabItem { Label("路线", systemImage: "point.topleft.down.curvedto.point.bottomright.up.fill") }
-                    .tag(2)
                 ToolsView(store: store)
                     .tabItem { Label("工具", systemImage: "wrench.and.screwdriver.fill") }
-                    .tag(3)
+                    .tag(2)
             }
             .tint(Color(red: 0.13, green: 0.62, blue: 0.93))
             .preferredColorScheme(.dark)
