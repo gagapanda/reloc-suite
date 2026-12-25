@@ -12,6 +12,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.text.InputType;
 import android.view.Gravity;
@@ -48,8 +50,15 @@ public final class MainActivity extends Activity {
     private static final int C_RED = Color.rgb(220, 38, 38);
 
     private EditText latInput, lngInput, altInput;
-    private TextView statusText, routeInfo;
+    private TextView statusText, routeInfo, moduleStatus;
     private Store store;
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private final Runnable statusTicker = new Runnable() {
+        @Override public void run() {
+            refreshStatus();
+            uiHandler.postDelayed(this, 2000L);
+        }
+    };
     private final java.util.ArrayList<double[]> route = new java.util.ArrayList<>();
 
     @Override protected void onCreate(Bundle savedInstanceState) {
@@ -60,6 +69,7 @@ public final class MainActivity extends Activity {
         loadTarget();
         loadRoute();
         refreshStatus();
+        uiHandler.post(statusTicker);
         handleIntent(getIntent());
     }
 
@@ -209,6 +219,19 @@ public final class MainActivity extends Activity {
         b3.addView(secondary("检查更新", v -> checkUpdate()));
         statusCard.addView(b3);
         root.addView(statusCard, mm(0, 0, 0, 12));
+
+        // Xposed / VM module status card
+        LinearLayout moduleCard = card();
+        moduleCard.addView(title("LSPosed 模块 / 光速虚拟机", 16, C_TEXT));
+        moduleCard.addView(spacer(6));
+        moduleStatus = body("", C_MUTED);
+        moduleStatus.setLineSpacing(dp(3), 1f);
+        moduleCard.addView(moduleStatus);
+        LinearLayout bm = row();
+        bm.addView(secondary("打开 LSPosed", v -> launchPackage("org.lsposed.manager", "LSPosed")));
+        bm.addView(secondary("打开微信", v -> launchPackage("com.tencent.mm", "微信")));
+        moduleCard.addView(bm);
+        root.addView(moduleCard, mm(0, 0, 0, 12));
 
         // Route card
         LinearLayout routeCard = card();
@@ -472,6 +495,28 @@ public final class MainActivity extends Activity {
         String running = store.running() ? "模拟运行中" : "未运行";
         String module = store.moduleEnabled() ? "模块已激活" : "模块未激活";
         statusText.setText(running + " · " + module + "\n" + MockStatus.describe(this) + "\n" + MockStatus.locationProviderHint());
+        if (moduleStatus != null) {
+            long hb = store.lastHeartbeatTime();
+            long ago = System.currentTimeMillis() - hb;
+            if (hb > 0 && ago < 5000) {
+                moduleStatus.setText("模块已接入：" + store.lastHeartbeatPackage() + "（" + Math.max(0, ago / 1000) + " 秒前）\n目标应用已加载定位 hook，当前坐标会持续生效。");
+                moduleStatus.setTextColor(C_GREEN);
+            } else if (store.moduleEnabled()) {
+                moduleStatus.setText("模块已开启，但目标应用还没有加载模块。\n请确认：LSPosed 已启用「定位工作台」→ 作用域勾选微信 → 强制停止并重新打开微信。");
+                moduleStatus.setTextColor(C_MUTED);
+            } else {
+                moduleStatus.setText("模块未开启。到地图选点后点「确认」即可开启；普通手机模式则需要把本应用设为模拟位置信息应用。");
+                moduleStatus.setTextColor(C_MUTED);
+            }
+        }
+    }
+
+    private void launchPackage(String pkg, String label) {
+        try {
+            Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+            if (i != null) { startActivity(i); return; }
+        } catch (Exception ignored) {}
+        toast("未找到或无法打开" + label + "（是否装在当前虚拟机里？）");
     }
 
     private String versionName() {
@@ -554,6 +599,11 @@ public final class MainActivity extends Activity {
     }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
+
+    @Override protected void onDestroy() {
+        uiHandler.removeCallbacks(statusTicker);
+        super.onDestroy();
+    }
 
     static void openDeveloperOptions(Activity activity, String ignored) {
         try {

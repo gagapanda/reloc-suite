@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -87,6 +88,7 @@ public final class XposedEntry implements IXposedHookLoadPackage {
     private static void startPolling(final Context context) {
         if (sPollingStarted) return;
         sPollingStarted = true;
+        final String packageName = context.getPackageName();
         Thread worker = new Thread(() -> {
             while (true) {
                 try {
@@ -109,6 +111,9 @@ public final class XposedEntry implements IXposedHookLoadPackage {
                             sActive = false;
                         }
                     }
+                    try {
+                        cr.call(STATE_URI, "heartbeat", packageName, null);
+                    } catch (Throwable ignored) {}
                 } catch (Throwable t) {
                     // Controller app not installed/running; keep the module passive.
                     sActive = false;
@@ -133,6 +138,7 @@ public final class XposedEntry implements IXposedHookLoadPackage {
         try { hookWifiAndCell(); } catch (Throwable t) { log("Wifi/Cell hooks failed: " + t); }
         try { hookSettings(); } catch (Throwable t) { log("Settings hooks failed: " + t); }
         try { hookTencent(classLoader); } catch (Throwable t) { log("Tencent hooks failed: " + t); }
+        try { hookSystemProperties(classLoader); } catch (Throwable t) { log("SystemProperties hooks failed: " + t); }
         startTicker();
     }
 
@@ -211,6 +217,22 @@ public final class XposedEntry implements IXposedHookLoadPackage {
                 if ("gps".equals(p) || "network".equals(p)) param.setResult(true);
             }
         });
+        try {
+            XposedBridge.hookAllMethods(lm, "getCurrentLocation", new XC_MethodHook() {
+                @Override protected void afterHookedMethod(MethodHookParam param) {
+                    if (!sActive) return;
+                    for (Object arg : param.args) {
+                        if (arg instanceof java.util.function.Consumer) {
+                            try {
+                                @SuppressWarnings("unchecked")
+                                java.util.function.Consumer<Location> consumer = (java.util.function.Consumer<Location>) arg;
+                                consumer.accept(fakeLocation("gps"));
+                            } catch (Throwable ignored) {}
+                        }
+                    }
+                }
+            });
+        } catch (Throwable ignored) {}
     }
 
     private static void collectListeners(Object[] args) {
@@ -278,6 +300,19 @@ public final class XposedEntry implements IXposedHookLoadPackage {
                 if (sActive) param.setResult(5.0f);
             }
         });
+        try {
+            XposedHelpers.findAndHookMethod(Location.class, "getExtras", new XC_MethodHook() {
+                @Override protected void afterHookedMethod(MethodHookParam param) {
+                    if (!sActive) return;
+                    Object result = param.getResult();
+                    if (result instanceof Bundle) {
+                        Bundle b = (Bundle) result;
+                        b.remove("mockLocation");
+                        b.remove("mock");
+                    }
+                }
+            });
+        } catch (Throwable ignored) {}
     }
 
     private static void hookBoolToFalse(Class<?> clazz, String method) {
@@ -374,5 +409,26 @@ public final class XposedEntry implements IXposedHookLoadPackage {
                 }
             });
         }
+    }
+
+    /** Hides common developer/root indicators that mini-program anti-cheat checks read. */
+    private static void hookSystemProperties(ClassLoader classLoader) {
+        Class<?> clazz = XposedHelpers.findClassIfExists("android.os.SystemProperties", classLoader);
+        if (clazz == null) return;
+        XposedBridge.hookAllMethods(clazz, "get", new XC_MethodHook() {
+            @Override protected void afterHookedMethod(MethodHookParam param) {
+                if (!sActive || param.args == null || param.args.length == 0) return;
+                if (!(param.args[0] instanceof String)) return;
+                if (!(param.method instanceof Method)) return;
+                if (((Method) param.method).getReturnType() != String.class) return;
+                String key = (String) param.args[0];
+                String value = null;
+                if ("ro.debuggable".equals(key)) value = "0";
+                else if ("ro.secure".equals(key)) value = "1";
+                else if ("ro.build.tags".equals(key)) value = "release-keys";
+                else if ("service.adb.root".equals(key)) value = "0";
+                if (value != null) param.setResult(value);
+            }
+        });
     }
 }

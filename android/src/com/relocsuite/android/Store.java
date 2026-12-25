@@ -26,4 +26,12 @@ public final class Store {
     /** Separate from running(): the Xposed module should stay enabled even when host mock provider is unavailable inside a VM. */
     public boolean moduleEnabled() { return sp.getBoolean("module_enabled", false); }
     public void setModuleEnabled(boolean v) { sp.edit().putBoolean("module_enabled", v).apply(); }
+
+    /** Heartbeat written by the Xposed module inside a target app process. */
+    public String lastHeartbeatPackage() { return sp.getString("module_hb_pkg", ""); }
+    public long lastHeartbeatTime() { return sp.getLong("module_hb_time", 0L); }
+    public void setModuleHeartbeat(String packageName, long time) {
+        sp.edit().putString("module_hb_pkg", packageName == null ? "" : packageName)
+                .putLong("module_hb_time", time).apply();
+    }
 }

@@ -2,6 +2,7 @@ package com.relocsuite.android.provider;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
+import android.os.Bundle;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
@@ -33,6 +34,17 @@ public final class LocationProvider extends ContentProvider {
     }
 
     @Override public String getType(Uri uri) { return "application/json"; }
+
+    /**
+     * The Xposed module calls "heartbeat" after each poll so the controller UI can show
+     * which target process has actually loaded the module (e.g. com.tencent.mm).
+     */
+    @Override public Bundle call(String method, String arg, Bundle extras) {
+        if ("heartbeat".equals(method) && getContext() != null) {
+            new Store(getContext()).setModuleHeartbeat(arg, System.currentTimeMillis());
+        }
+        return null;
+    }
 
     @Override public Uri insert(Uri uri, ContentValues values) { return null; }
 
