@@ -16,6 +16,9 @@ android/dist/*.idsig
 # Gradle / Java
 .gradle/
 *.class
+space/app/build/
+space/.gradle/
+space/local.properties
 
 # Xcode / iOS
 ios/build/

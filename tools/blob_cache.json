@@ -4,12 +4,12 @@
   "size": 2056
  },
  ".gitignore": {
-  "sha": "6046fd036e61f924fbd598a79866098af5f582f3",
-  "size": 364
+  "sha": "f9c4b960c6f4f0486b352321014e2d93df3dd327",
+  "size": 419
  },
  "README.md": {
-  "sha": "06548ef8747c98c3a52d7df1232934c52a739ae7",
-  "size": 8710
+  "sha": "cb52e5bde703e3d4601616cd1ed4d0654b9c7958",
+  "size": 9945
  },
  "android/AndroidManifest.xml": {
   "sha": "bf9008d7604b461ccc6e154296db6b6383e0a58a",
@@ -148,8 +148,8 @@
   "size": 4321
  },
  "windows/RelocSuite/MainForm.cs": {
-  "sha": "0ceaa407eb5601690c3869a156ab75458e23fbb3",
-  "size": 55843
+  "sha": "bb6f710edc15b9f93e21299d53b923e38213e875",
+  "size": 55498
  },
  "windows/RelocSuite/Program.cs": {
   "sha": "84cce2640abc291c14714dea448b4df5972fe702",
@@ -208,8 +208,8 @@
   "size": 7363
  },
  "tools/blob_cache.json": {
-  "sha": "bd43c769c6b016878ca399f79d57011a92edf470",
-  "size": 6936
+  "sha": "4e5191720a50e3970e536107278a95eaaf8c81a9",
+  "size": 6935
  },
  "tools/push_repo.py": {
   "sha": "9f8ba74c7a040221596b0de3ea6842e6aecba0d6",
@@ -238,5 +238,61 @@
  "android/src/com/relocsuite/android/xposed/XposedEntry.java": {
   "sha": "87e6046f1bcea478c9f81a48b3cfb67a00dce67f",
   "size": 19174
+ },
+ "dist/RelocSpace-1.0.0-poc.apk": {
+  "sha": "4b3e07f0a66163fd5623c3cd2923edd3cd914458",
+  "size": 9966010
+ },
+ "space/app/build.gradle": {
+  "sha": "622d81edbeb967154074fe58b796eb1f806b929f",
+  "size": 1698
+ },
+ "space/app/libs/flib-release.aar": {
+  "sha": "7bf0ca103a001c81e45e97189cfcdedbf4d1c44e",
+  "size": 6206352
+ },
+ "space/app/src/main/AndroidManifest.xml": {
+  "sha": "dce19e134dbcae6825d81a16ec853be45e3b6ea4",
+  "size": 1428
+ },
+ "space/app/src/main/assets/leaflet.css": {
+  "sha": "2961b7618a57617d1015d31d2094c425c3d86ce9",
+  "size": 14806
+ },
+ "space/app/src/main/assets/leaflet.js": {
+  "sha": "a3bf693d0fcaff885cc5f21b3a699aaa567b3533",
+  "size": 147552
+ },
+ "space/app/src/main/assets/map.html": {
+  "sha": "e8495d33ecabbcfb299cf10e6e2c6ac843a5b60b",
+  "size": 16125
+ },
+ "space/app/src/main/java/com/relocsuite/space/MainActivity.java": {
+  "sha": "92ffed98cf081270bf09cf970ad5a5d19af822bf",
+  "size": 13923
+ },
+ "space/app/src/main/java/com/relocsuite/space/MapActivity.java": {
+  "sha": "e1923e40c06ec1e368c160ecde03d45cbd4feae8",
+  "size": 3304
+ },
+ "space/app/src/main/java/com/relocsuite/space/SpaceApp.java": {
+  "sha": "5afdfd765a675db21d12828c65887c2d0bf250dc",
+  "size": 517
+ },
+ "space/app/src/main/res/drawable/ic_launcher.xml": {
+  "sha": "3b0d471bd375b5dc73600ceb338e054aad48ff21",
+  "size": 621
+ },
+ "space/build.gradle": {
+  "sha": "48978475f39b1467943779a53122534c3d6a5f03",
+  "size": 73
+ },
+ "space/gradle.properties": {
+  "sha": "f8a7fdc3ae8aa445926dd2ad5974556a82d89f23",
+  "size": 138
+ },
+ "space/settings.gradle": {
+  "sha": "eadf0215cfe20bc3497abeadec7fb52895182eee",
+  "size": 327
  }
 }
