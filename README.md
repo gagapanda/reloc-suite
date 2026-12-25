@@ -25,7 +25,7 @@ reloc-suite/
 - 坐标输入与 WGS-84 / GCJ-02 / BD-09 互转
 - 收藏地点、JSON 备份导入导出
 - Android：通过 adb 启动 Android App 并传入坐标
-- 内置「检查更新」：通过 GitHub Release 比较版本，发现新版本可直接打开 APK 下载或发布页
+- 内置「检查更新」：通过 GitHub Release 比较版本，发现新版本后应用内直接下载 APK 并拉起系统安装器（Windows 版会下载安装程序并自动启动）
 - iOS：通过 pymobiledevice3 的 DVT / 开发者模拟定位（USB）设置 iPhone 位置
 - 设备检测、安装 APK、授予定位权限、打开开发者选项
 
@@ -43,7 +43,7 @@ Installer 工程会把 `RelocSuite.exe` 作为嵌入资源打进安装程序。�
 
 ## Android
 
-安装 [dist/RelocSuite.apk](dist/RelocSuite.apk)（package `com.relocsuite.android`，minSdk 26，targetSdk 34，v1.5 移除路线模拟界面、精简主界面）。
+安装 [dist/RelocSuite.apk](dist/RelocSuite.apk)（package `com.relocsuite.android`，minSdk 26，targetSdk 34，v1.7 支持应用内下载并安装更新）。
 
 首次使用：
 

@@ -1017,9 +1017,39 @@ public sealed class MainForm : Form
             }
             if (notes.Length > 700) notes = notes.Substring(0, 700) + "…";
             Log($"发现新版本 {tag}");
-            var r = MessageBox.Show(this, $"发现新版本 {tag}\n\n{notes}\n\n是否打开发布页下载？", "检查更新", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
-            if (r == DialogResult.Yes)
+            var setupUrl = "";
+            if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                foreach (var a in assets.EnumerateArray())
+                {
+                    var n = a.TryGetProperty("name", out var nn) ? nn.GetString() ?? "" : "";
+                    if (n.Equals("RelocSuite-Setup.exe", StringComparison.OrdinalIgnoreCase))
+                    {
+                        setupUrl = a.TryGetProperty("browser_download_url", out var u) ? u.GetString() ?? "" : "";
+                        break;
+                    }
+                }
+            }
+            var r = MessageBox.Show(this, $"发现新版本 {tag}\n\n{notes}\n\n是否下载并安装更新？", "检查更新", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+            if (r != DialogResult.Yes) return;
+            if (string.IsNullOrWhiteSpace(setupUrl))
+            {
                 Process.Start(new ProcessStartInfo(html) { UseShellExecute = true });
+                return;
+            }
+            Log("正在下载安装包…");
+            var path = Path.Combine(Path.GetTempPath(), "RelocSuite-Setup.exe");
+            using (var dl = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMinutes(5) })
+            {
+                dl.DefaultRequestHeaders.UserAgent.ParseAdd("RelocSuite-Windows");
+                using var resp = await dl.GetAsync(setupUrl, System.Net.Http.HttpCompletionOption.ResponseHeadersRead);
+                resp.EnsureSuccessStatusCode();
+                await using var fs = File.Create(path);
+                await resp.Content.CopyToAsync(fs);
+            }
+            Log($"安装包已下载：{path}");
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            Log("已启动安装程序，按提示完成安装。");
         }
         catch (Exception ex)
         {

@@ -3,6 +3,7 @@ package com.relocsuite.android;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.ProgressDialog;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -27,11 +28,15 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.relocsuite.android.service.MockLocationService;
+import com.relocsuite.android.provider.ApkProvider;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -52,6 +57,7 @@ public final class MainActivity extends Activity {
     private EditText latInput, lngInput, altInput;
     private TextView statusText, moduleStatus;
     private Store store;
+    private String pendingApkPath = null;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private final Runnable statusTicker = new Runnable() {
         @Override public void run() {
@@ -69,6 +75,14 @@ public final class MainActivity extends Activity {
         refreshStatus();
         uiHandler.post(statusTicker);
         handleIntent(getIntent());
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (pendingApkPath != null && Build.VERSION.SDK_INT >= 26
+                && getPackageManager().canRequestPackageInstalls()) {
+            uiHandler.postDelayed(this::installDownloadedApk, 600L);
+        }
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -490,9 +504,11 @@ public final class MainActivity extends Activity {
                 if (assets != null) {
                     for (int i = 0; i < assets.length(); i++) {
                         JSONObject a = assets.getJSONObject(i);
-                        if (a.optString("name", "").endsWith(".apk")) {
+                        String assetName = a.optString("name", "");
+                        String lower = assetName.toLowerCase();
+                        if (lower.endsWith(".apk") && !lower.contains("relocspace")
+                                && (lower.equals("relocsuite.apk") || apkUrl.isEmpty())) {
                             apkUrl = a.optString("browser_download_url", "");
-                            break;
                         }
                     }
                 }
@@ -512,17 +528,95 @@ public final class MainActivity extends Activity {
         }
         String msg = notes.trim();
         if (msg.length() > 700) msg = msg.substring(0, 700) + "…";
-        if (msg.isEmpty()) msg = "发现新版本，是否前往下载？";
+        if (msg.isEmpty()) msg = "发现新版本，是否下载并安装？";
         AlertDialog.Builder b = new AlertDialog.Builder(this)
                 .setTitle("发现新版本 " + tag)
                 .setMessage(msg)
                 .setNegativeButton("取消", null);
         if (!apkUrl.isEmpty()) {
-            b.setPositiveButton("下载", (d, w) -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl))));
+            b.setPositiveButton("下载并安装", (d, w) -> downloadAndInstall(apkUrl));
         } else {
             b.setPositiveButton("打开发布页", (d, w) -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/gagapanda/reloc-suite/releases/latest"))));
         }
         b.show();
+    }
+
+    /** Downloads RelocSuite.apk into the app cache and hands it to the system package installer. */
+    private void downloadAndInstall(String apkUrl) {
+        final ProgressDialog pd = new ProgressDialog(this);
+        pd.setMessage("正在下载更新…");
+        pd.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+        pd.setMax(100);
+        pd.setCancelable(false);
+        pd.show();
+        new Thread(() -> {
+            try {
+                File dir = new File(getCacheDir(), "update");
+                if (!dir.exists()) dir.mkdirs();
+                File out = new File(dir, "RelocSuite-update.apk");
+                HttpURLConnection c = (HttpURLConnection) new URL(apkUrl).openConnection();
+                c.setInstanceFollowRedirects(true);
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(30000);
+                c.setRequestProperty("User-Agent", "RelocSuite-Android");
+                int code = c.getResponseCode();
+                if (code != 200) throw new RuntimeException("HTTP " + code);
+                long total = c.getContentLengthLong();
+                int lastPct = -1;
+                try (InputStream in = c.getInputStream(); FileOutputStream fos = new FileOutputStream(out)) {
+                    byte[] buf = new byte[16384];
+                    long read = 0;
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        fos.write(buf, 0, n);
+                        read += n;
+                        if (total > 0) {
+                            int pct = (int) (read * 100 / total);
+                            if (pct != lastPct) {
+                                lastPct = pct;
+                                final int fp = pct;
+                                uiHandler.post(() -> { try { pd.setProgress(fp); } catch (Throwable ignored) {} });
+                            }
+                        }
+                    }
+                }
+                if (out.length() < 100000) throw new RuntimeException("下载文件不完整");
+                runOnUiThread(() -> {
+                    try { pd.dismiss(); } catch (Throwable ignored) {}
+                    pendingApkPath = out.getAbsolutePath();
+                    installDownloadedApk();
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    try { pd.dismiss(); } catch (Throwable ignored) {}
+                    toast("下载失败：" + e.getMessage());
+                });
+            }
+        }, "reloc-update").start();
+    }
+
+    private void installDownloadedApk() {
+        if (pendingApkPath == null || !new File(pendingApkPath).exists()) {
+            toast("更新包不存在，请重新检查更新");
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            toast("请允许「定位工作台」安装未知应用，然后返回继续安装");
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (Exception ignored) {}
+            return;
+        }
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(ApkProvider.CONTENT_URI, "application/vnd.android.package-archive");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            pendingApkPath = null;
+        } catch (Exception e) {
+            toast("拉起安装失败：" + e.getMessage());
+        }
     }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }

@@ -8,20 +8,20 @@
   "size": 419
  },
  "README.md": {
-  "sha": "cb52e5bde703e3d4601616cd1ed4d0654b9c7958",
-  "size": 9945
+  "sha": "bbafb04a589de1d451d59f0f74e564c8333592f7",
+  "size": 10007
  },
  "android/AndroidManifest.xml": {
-  "sha": "bf9008d7604b461ccc6e154296db6b6383e0a58a",
-  "size": 3257
+  "sha": "4ae7c1d78c6bc5ec3961a142d04142764ea133a6",
+  "size": 3564
  },
  "android/build.ps1": {
   "sha": "cab8409d9e36ad8e63c0fe4b7c1cf47e765f0ac7",
   "size": 6169
  },
  "android/dist/RelocSuite.apk": {
-  "sha": "6554087b03da2dd1700ba44e94dcee00d7e1557c",
-  "size": 90841
+  "sha": "91a783ac6ebfa8651dfd2d9931cda14ad9b6d37d",
+  "size": 94937
  },
  "android/dist/RelocSuite.apk.sha256": {
   "sha": "761d8d8b72ed617260c9fb6eddc3a65028627711",
@@ -36,8 +36,8 @@
   "size": 117
  },
  "android/src/com/relocsuite/android/MainActivity.java": {
-  "sha": "1b797bf0af36fbb078a77f3300a9f27e79d010bc",
-  "size": 24626
+  "sha": "49d2c628b08880abf0c06669a66e9654fb967895",
+  "size": 28966
  },
  "android/src/com/relocsuite/android/MockStatus.java": {
   "sha": "83de43e337fb61ad9cee8c3dfead593fda6b7f67",
@@ -56,8 +56,8 @@
   "size": 6735
  },
  "dist/RelocSuite.apk": {
-  "sha": "6554087b03da2dd1700ba44e94dcee00d7e1557c",
-  "size": 90841
+  "sha": "91a783ac6ebfa8651dfd2d9931cda14ad9b6d37d",
+  "size": 94937
  },
  "ios/README.md": {
   "sha": "5cf19c7eac5a57af63f88414e3b79874b44bdec5",
@@ -208,8 +208,8 @@
   "size": 7363
  },
  "tools/blob_cache.json": {
-  "sha": "4e5191720a50e3970e536107278a95eaaf8c81a9",
-  "size": 6935
+  "sha": "44573467ec418ba9f40db43682202e44a60b84b6",
+  "size": 8619
  },
  "tools/push_repo.py": {
   "sha": "9f8ba74c7a040221596b0de3ea6842e6aecba0d6",
@@ -294,5 +294,9 @@
  "space/settings.gradle": {
   "sha": "eadf0215cfe20bc3497abeadec7fb52895182eee",
   "size": 327
+ },
+ "android/src/com/relocsuite/android/provider/ApkProvider.java": {
+  "sha": "8b67a33fb28cd926c756e918f9316fc4b9919a72",
+  "size": 1905
  }
 }
