@@ -1,0 +1,31 @@
+# .NET / C#
+bin/
+obj/
+publish/
+*.user
+.vs/
+.dotnet/
+
+# Android build outputs
+android/build/
+android/dist/*.idsig
+*.keystore
+*.jks
+!android/keystore/README.md
+
+# Gradle / Java
+.gradle/
+*.class
+
+# Xcode / iOS
+ios/build/
+ios/DerivedData/
+ios/*.xcworkspace/
+ios/*.xcodeproj/
+*.xcuserstate
+xcuserdata/
+
+# Release downloads that are rebuilt
+_reloc-suite-out/
+*.log
+sed/

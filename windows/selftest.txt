@@ -1,0 +1,10 @@
+PASS  WGS84->GCJ02  39.910126,116.403743
+PASS  GCJ02 round-trip
+PASS  BD09->WGS84
+PASS  Outside China unchanged
+PASS  LatLng validation
+PASS  GPX round-trip
+PASS  Haversine distance  1.1120
+PASS  Android controller finds no crash
+PASS  iOS controller finds no crash
+ALL TESTS PASSED
