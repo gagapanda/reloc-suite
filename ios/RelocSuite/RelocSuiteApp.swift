@@ -26,7 +26,6 @@ struct RelocSuiteApp: App {
             .tint(Color(red: 0.13, green: 0.62, blue: 0.93))
             .preferredColorScheme(.dark)
             .onOpenURL { url in store.handleURL(url) }
-            .onReceive(store.$message.compactMap { $0 }) { _ in }
         }
     }
 }
