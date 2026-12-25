@@ -1,4 +1,5 @@
 import Foundation
+import CoreFoundation
 
 /// 从 GPX 解析出的单个点。
 struct GPXPoint: Equatable {
