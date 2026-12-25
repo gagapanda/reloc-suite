@@ -325,6 +325,9 @@ struct ToolsView: View {
     @State private var showShare = false
     @State private var shareURL: URL?
     @State private var shareTitle = "分享"
+    @State private var showUpdateAlert = false
+    @State private var updateMessage = ""
+    @State private var updateURL = "https://github.com/gagapanda/reloc-suite/releases/latest"
 
     var body: some View {
         NavigationView {
@@ -341,6 +344,12 @@ struct ToolsView: View {
                             if let url = store.exportBackup() { shareURL = url; shareTitle = "分享备份"; showShare = true }
                         }.buttonStyle(SecondaryButtonStyle())
                         Button("导入 JSON 备份") { showBackupImporter = true }.buttonStyle(SecondaryButtonStyle())
+                    }
+                    .card()
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("更新").font(.headline).foregroundColor(accentColor)
+                        Button("检查更新") { checkUpdate() }.buttonStyle(SecondaryButtonStyle())
                     }
                     .card()
 
@@ -401,9 +410,58 @@ struct ToolsView: View {
                     ShareSheet(items: [url])
                 }
             }
+            .alert("检查更新", isPresented: $showUpdateAlert) {
+                Button("打开发布页") {
+                    if let url = URL(string: updateURL) { UIApplication.shared.open(url) }
+                }
+                Button("关闭", role: .cancel) {}
+            } message: {
+                Text(updateMessage)
+            }
         }
         .navigationViewStyle(StackNavigationViewStyle())
     }
+
+    private func checkUpdate() {
+        guard let url = URL(string: "https://api.github.com/repos/gagapanda/reloc-suite/releases/latest") else { return }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 10
+        request.setValue("RelocSuite-iOS", forHTTPHeaderField: "User-Agent")
+        URLSession.shared.dataTask(with: request) { data, _, error in
+            DispatchQueue.main.async {
+                if let data = data,
+                   let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                   let tag = obj["tag_name"] as? String {
+                    let current = "1.2.0"
+                    if isVersionNewer(tag, than: current) {
+                        let notes = (obj["body"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                        updateMessage = "发现新版本 \(tag)\n\n" + (notes.isEmpty ? "点击打开发布页下载。" : String(notes.prefix(500)))
+                        updateURL = "https://github.com/gagapanda/reloc-suite/releases/latest"
+                    } else {
+                        updateMessage = "当前已是最新版本 v\(current)"
+                    }
+                } else {
+                    updateMessage = "检查更新失败：" + (error?.localizedDescription ?? "网络错误")
+                }
+                showUpdateAlert = true
+            }
+        }.resume()
+    }
+}
+
+private func isVersionNewer(_ latest: String, than current: String) -> Bool {
+    func parts(_ value: String) -> [Int] {
+        value.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
+            .split(whereSeparator: { $0 == "." || $0 == "-" })
+            .map { Int($0) ?? 0 }
+    }
+    let a = parts(latest), b = parts(current)
+    for i in 0..<max(a.count, b.count) {
+        let va = i < a.count ? a[i] : 0
+        let vb = i < b.count ? b[i] : 0
+        if va != vb { return va > vb }
+    }
+    return false
 }
 
 // MARK: - 样式与分享

@@ -2,7 +2,9 @@ package com.relocsuite.android;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -24,21 +26,37 @@ import android.widget.Toast;
 
 import com.relocsuite.android.service.MockLocationService;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.Locale;
 
-/** A deliberately dependency-free UI: everything is built with framework views. */
+/** Map-first, light-themed control screen. All views are built with framework widgets (no deps). */
 public final class MainActivity extends Activity {
+    private static final int REQ_MAP = 100;
+    private static final int C_BG = Color.rgb(245, 247, 251);
+    private static final int C_WHITE = Color.rgb(255, 255, 255);
+    private static final int C_PRIMARY = Color.rgb(47, 124, 246);
+    private static final int C_TEXT = Color.rgb(15, 23, 42);
+    private static final int C_MUTED = Color.rgb(100, 116, 139);
+    private static final int C_LINE = Color.rgb(226, 232, 240);
+    private static final int C_GREEN = Color.rgb(22, 163, 74);
+    private static final int C_RED = Color.rgb(220, 38, 38);
+
     private EditText latInput, lngInput, altInput;
     private TextView statusText, routeInfo;
     private Store store;
-    private static final int REQ_MAP = 100;
     private final java.util.ArrayList<double[]> route = new java.util.ArrayList<>();
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         store = new Store(this);
         requestLocationPermission();
-        setContentView(buildUi());
+        buildUi();
         loadTarget();
         loadRoute();
         refreshStatus();
@@ -53,7 +71,6 @@ public final class MainActivity extends Activity {
 
     private void handleIntent(Intent intent) {
         if (intent == null) return;
-        // Windows console (adb) path: bring the activity up and optionally start/stop right away.
         String extraLat = intent.getStringExtra("lat");
         String extraLng = intent.getStringExtra("lng");
         if (extraLat != null && extraLng != null) {
@@ -85,89 +102,169 @@ public final class MainActivity extends Activity {
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
-    private View buildUi() {
+    private GradientDrawable rounded(int color, int radiusDp, int strokeColor) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color);
+        bg.setCornerRadius(dp(radiusDp));
+        if (strokeColor != 0) bg.setStroke(dp(1), strokeColor);
+        return bg;
+    }
+
+    private void setStatusBarLight() {
+        if (Build.VERSION.SDK_INT >= 23) {
+            getWindow().setStatusBarColor(C_BG);
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        }
+    }
+
+    private void buildUi() {
+        setStatusBarLight();
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.rgb(11, 18, 32));
+        scroll.setBackgroundColor(C_BG);
+        scroll.setFillViewport(true);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(16);
-        root.setPadding(pad, pad, pad, pad);
+        root.setPadding(dp(16), dp(18), dp(16), dp(24));
         scroll.addView(root);
+        setContentView(scroll);
 
-        root.addView(title("Reloc Suite", 24, Color.rgb(229, 231, 235)));
-        root.addView(body("位置模拟工作台 · 手动设置或通过 USB 控制台发送", Color.rgb(148, 163, 184)));
+        // Header
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.addView(title("定位工作台", 25, C_TEXT));
+        titles.addView(body("Reloc Suite · 位置模拟", C_MUTED));
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        titles.setLayoutParams(tp);
+        header.addView(titles);
+        Button updateBtn = pill("检查更新", C_WHITE, C_PRIMARY, C_LINE);
+        updateBtn.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)));
+        updateBtn.setOnClickListener(v -> checkUpdate());
+        header.addView(updateBtn);
+        root.addView(header, mm(dp(0), dp(12), 0, 0));
 
-        root.addView(section("目标坐标"));
-        latInput = input("纬度 WGS-84 (-90~90)", "30.568071");
-        lngInput = input("经度 WGS-84 (-180~180)", "104.199646");
+        // Big map entry card
+        LinearLayout mapCard = new LinearLayout(this);
+        mapCard.setOrientation(LinearLayout.HORIZONTAL);
+        mapCard.setGravity(Gravity.CENTER_VERTICAL);
+        mapCard.setPadding(dp(18), dp(16), dp(18), dp(16));
+        mapCard.setBackground(rounded(C_PRIMARY, 18, 0));
+        LinearLayout mapTexts = new LinearLayout(this);
+        mapTexts.setOrientation(LinearLayout.VERTICAL);
+        TextView mt = title("地图选点", 21, Color.WHITE);
+        TextView ms = body("高德地图 · 拖动图钉精确定位", Color.rgb(219, 234, 254));
+        mapTexts.addView(mt); mapTexts.addView(ms);
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        mapTexts.setLayoutParams(mp);
+        mapCard.addView(mapTexts);
+        Button openMap = pill("进入地图", Color.WHITE, C_PRIMARY, 0);
+        openMap.setLayoutParams(new LinearLayout.LayoutParams(dp(104), dp(42)));
+        openMap.setOnClickListener(v -> openMapPicker());
+        mapCard.addView(openMap);
+        mapCard.setOnClickListener(v -> openMapPicker());
+        root.addView(mapCard, mm(0, 0, 0, 12));
+
+        // Campus quick cards
+        LinearLayout campusRow = new LinearLayout(this);
+        campusRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button cheng = campusCard("成龙校区", "四川师范大学", 30.568071, 104.199646);
+        Button shi = campusCard("狮子山校区", "四川师范大学", 30.612683, 104.120209);
+        LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, dp(66), 1f);
+        lp1.setMargins(0, 0, dp(6), 0);
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, dp(66), 1f);
+        lp2.setMargins(dp(6), 0, 0, 0);
+        campusRow.addView(cheng, lp1); campusRow.addView(shi, lp2);
+        root.addView(campusRow, mm(0, 0, 0, 12));
+
+        // Coordinates card
+        LinearLayout coordCard = card();
+        coordCard.addView(title("目标坐标（WGS-84）", 16, C_TEXT));
+        coordCard.addView(spacer(8));
+        latInput = input("纬度，如 30.568071", "30.568071");
+        lngInput = input("经度，如 104.199646", "104.199646");
         altInput = input("海拔（可选）", "");
-        root.addView(latInput);
-        root.addView(lngInput);
-        root.addView(altInput);
-
-        LinearLayout mapRow = row();
-        mapRow.addView(primary("地图选点", v -> openMapPicker()));
-        mapRow.addView(secondary("成龙校区", v -> setPreset("四川师范大学成龙校区", 30.568071, 104.199646)));
-        mapRow.addView(secondary("狮子山校区", v -> setPreset("四川师范大学狮子山校区", 30.612683, 104.120209)));
-        root.addView(mapRow);
-
+        coordCard.addView(latInput);
+        coordCard.addView(lngInput);
+        coordCard.addView(altInput);
         LinearLayout buttons = row();
         buttons.addView(primary("开始模拟", v -> startSimulation()));
         buttons.addView(danger("停止模拟", v -> stopSimulation()));
-        root.addView(buttons);
-
-        statusText = body("", Color.rgb(203, 213, 225));
-        statusText.setPadding(dp(10), dp(10), dp(10), dp(10));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.rgb(23, 32, 51));
-        bg.setCornerRadius(dp(10));
-        bg.setStroke(dp(1), Color.rgb(36, 48, 71));
-        statusText.setBackground(bg);
-        root.addView(statusText);
-
-        root.addView(section("常用"));
+        coordCard.addView(buttons);
         LinearLayout b2 = row();
-        b2.addView(secondary("保存为收藏", v -> saveFavorite()));
-        b2.addView(secondary("设为模拟位置应用", v -> openDeveloperOptions(this, "模拟位置")));
-        b2.addView(secondary("应用信息", v -> openAppDetail(this)));
-        root.addView(b2);
+        b2.addView(secondary("保存收藏", v -> saveFavorite()));
+        b2.addView(secondary("加入路线", v -> addRoutePoint()));
+        b2.addView(secondary("设为模拟位置应用", v -> openDeveloperOptions(this, "mock")));
+        coordCard.addView(b2);
+        root.addView(coordCard, mm(0, 0, 0, 12));
 
-        root.addView(section("路线模拟"));
-        routeInfo = body("", Color.rgb(148, 163, 184));
-        root.addView(routeInfo);
+        // Status card
+        LinearLayout statusCard = card();
+        statusText = body("", C_TEXT);
+        statusText.setLineSpacing(dp(4), 1f);
+        statusCard.addView(statusText);
         LinearLayout b3 = row();
-        b3.addView(secondary("添加当前点", v -> addRoutePoint()));
-        b3.addView(secondary("清空路线", v -> { route.clear(); saveRoute(); }));
-        b3.addView(primary("开始路线", v -> startRoute()));
-        root.addView(b3);
+        b3.addView(secondary("应用信息", v -> openAppDetail(this)));
+        b3.addView(secondary("检查更新", v -> checkUpdate()));
+        statusCard.addView(b3);
+        root.addView(statusCard, mm(0, 0, 0, 12));
 
-        root.addView(section("提示"));
-        root.addView(body("1. 安卓 12+ 需到系统「开发者选项 → 选择模拟位置信息应用」选中 Reloc Suite；\n2. 地图使用高德瓦片（GCJ-02），点选后自动换算为 WGS-84 再模拟；\n3. 部分应用（微信、小程序、打卡类）会检测模拟标记或读取传感器，本应用不保证绕过；\n4. 仅用于自有设备的功能测试与学习。", Color.rgb(148, 163, 184)));
-        return scroll;
+        // Route card
+        LinearLayout routeCard = card();
+        routeCard.addView(title("路线模拟", 16, C_TEXT));
+        routeCard.addView(spacer(6));
+        routeInfo = body("", C_MUTED);
+        routeCard.addView(routeInfo);
+        LinearLayout b4 = row();
+        b4.addView(secondary("添加当前点", v -> addRoutePoint()));
+        b4.addView(secondary("清空路线", v -> { route.clear(); saveRoute(); }));
+        b4.addView(primary("开始路线", v -> startRoute()));
+        routeCard.addView(b4);
+        root.addView(routeCard, mm(0, 0, 0, 12));
+
+        // Tips card
+        LinearLayout tipCard = card();
+        tipCard.addView(title("使用提示", 15, C_TEXT));
+        tipCard.addView(spacer(4));
+        tipCard.addView(body("1. 先在手机「开发者选项 → 选择模拟位置信息应用」中选择「定位工作台」。\n2. 地图选点后可点「确认」自动开始模拟；也可手动输入坐标。\n3. 部分应用会检测模拟标记或传感器，本应用不保证绕过。\n4. 仅用于自有设备的功能测试与学习。", C_MUTED));
+        root.addView(tipCard, mm(0, 0, 0, 0));
     }
 
-    private void setPreset(String name, double lat, double lng) {
-        latInput.setText(String.format(Locale.US, "%.6f", lat));
-        lngInput.setText(String.format(Locale.US, "%.6f", lng));
-        toast("已选择：" + name);
+    private LinearLayout.LayoutParams mm(int l, int t, int r, int b) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(l, t, r, b);
+        return lp;
     }
 
-    private void openMapPicker() {
-        startActivityForResult(MapActivity.createIntent(this, latInput.getText().toString(), lngInput.getText().toString(), "当前"), REQ_MAP);
+    private View spacer(int h) {
+        View v = new View(this);
+        v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(h)));
+        return v;
     }
 
-    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQ_MAP && resultCode == RESULT_OK && data != null) {
-            String lat = data.getStringExtra(MapActivity.RESULT_LAT);
-            String lng = data.getStringExtra(MapActivity.RESULT_LNG);
-            String name = data.getStringExtra(MapActivity.RESULT_NAME);
-            if (lat != null && lng != null) {
-                latInput.setText(lat);
-                lngInput.setText(lng);
-                toast("已从地图选点" + (name == null || name.isEmpty() ? "" : "：" + name));
-            }
-        }
+    private LinearLayout card() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(16), dp(14), dp(16), dp(12));
+        c.setBackground(rounded(C_WHITE, 16, C_LINE));
+        return c;
+    }
+
+    private Button campusCard(String name, String sub, double lat, double lng) {
+        Button b = new Button(this);
+        b.setText(sub + "\n" + name);
+        b.setAllCaps(false);
+        b.setTextSize(14);
+        b.setTextColor(C_PRIMARY);
+        b.setBackground(rounded(C_WHITE, 16, C_LINE));
+        b.setPadding(dp(10), dp(6), dp(10), dp(6));
+        b.setOnClickListener(v -> {
+            latInput.setText(String.format(Locale.US, "%.6f", lat));
+            lngInput.setText(String.format(Locale.US, "%.6f", lng));
+            toast("已选择：" + sub + name);
+        });
+        return b;
     }
 
     private TextView title(String text, int size, int color) {
@@ -183,23 +280,13 @@ public final class MainActivity extends Activity {
         return tv;
     }
 
-    private TextView section(String text) {
-        TextView tv = title(text, 16, Color.rgb(56, 189, 248));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(18); lp.bottomMargin = dp(6);
-        tv.setLayoutParams(lp);
-        return tv;
-    }
-
     private EditText input(String hint, String def) {
         EditText e = new EditText(this);
         e.setHint(hint); e.setText(def);
-        e.setTextColor(Color.rgb(229, 231, 235)); e.setHintTextColor(Color.rgb(100, 116, 139));
+        e.setTextColor(C_TEXT); e.setHintTextColor(Color.rgb(148, 163, 184));
         e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL | InputType.TYPE_NUMBER_FLAG_SIGNED);
-        e.setTextSize(14);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.rgb(15, 23, 42)); bg.setCornerRadius(dp(8)); bg.setStroke(dp(1), Color.rgb(51, 65, 85));
-        e.setBackground(bg);
+        e.setTextSize(15);
+        e.setBackground(rounded(Color.rgb(248, 250, 252), 10, C_LINE));
         e.setPadding(dp(12), dp(10), dp(12), dp(10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(8);
@@ -211,7 +298,7 @@ public final class MainActivity extends Activity {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(6); lp.bottomMargin = dp(6);
+        lp.topMargin = dp(4); lp.bottomMargin = dp(4);
         r.setLayoutParams(lp);
         return r;
     }
@@ -219,31 +306,64 @@ public final class MainActivity extends Activity {
     private Button baseButton(String text, View.OnClickListener l) {
         Button b = new Button(this);
         b.setText(text); b.setAllCaps(false); b.setTextSize(13); b.setOnClickListener(l);
+        b.setIncludeFontPadding(false);
+        b.setPadding(dp(6), 0, dp(6), 0);
+        b.setStateListAnimator(null);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(44), 1f);
         lp.setMargins(dp(4), 0, dp(4), 0);
         b.setLayoutParams(lp);
         return b;
     }
 
+    private Button pill(String text, int bg, int fg, int stroke) {
+        Button b = new Button(this);
+        b.setText(text); b.setAllCaps(false); b.setTextSize(13);
+        b.setTextColor(fg);
+        b.setBackground(rounded(bg, 18, stroke));
+        b.setPadding(dp(12), 0, dp(12), 0);
+        b.setIncludeFontPadding(false);
+        b.setStateListAnimator(null);
+        return b;
+    }
+
     private Button primary(String text, View.OnClickListener l) {
         Button b = baseButton(text, l);
-        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(56, 189, 248)));
-        b.setTextColor(Color.rgb(8, 15, 30));
+        b.setBackground(rounded(C_PRIMARY, 12, 0));
+        b.setTextColor(Color.WHITE);
         return b;
     }
 
     private Button secondary(String text, View.OnClickListener l) {
         Button b = baseButton(text, l);
-        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(30, 41, 59)));
-        b.setTextColor(Color.rgb(229, 231, 235));
+        b.setBackground(rounded(Color.rgb(241, 245, 249), 12, 0));
+        b.setTextColor(Color.rgb(51, 65, 85));
         return b;
     }
 
     private Button danger(String text, View.OnClickListener l) {
         Button b = baseButton(text, l);
-        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(127, 29, 29)));
-        b.setTextColor(Color.rgb(254, 226, 226));
+        b.setBackground(rounded(Color.rgb(254, 226, 226), 12, 0));
+        b.setTextColor(C_RED);
         return b;
+    }
+
+    private void openMapPicker() {
+        startActivityForResult(MapActivity.createIntent(this, latInput.getText().toString(), lngInput.getText().toString(), "当前"), REQ_MAP);
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_MAP && resultCode == RESULT_OK && data != null) {
+            String lat = data.getStringExtra(MapActivity.RESULT_LAT);
+            String lng = data.getStringExtra(MapActivity.RESULT_LNG);
+            String name = data.getStringExtra(MapActivity.RESULT_NAME);
+            if (lat != null && lng != null) {
+                latInput.setText(lat);
+                lngInput.setText(lng);
+                toast("已选中" + (name == null || name.isEmpty() ? "" : "：" + name) + "，开始模拟");
+                startSimulation();
+            }
+        }
     }
 
     private double lat() {
@@ -262,9 +382,9 @@ public final class MainActivity extends Activity {
         route.clear();
         String json = store.route();
         try {
-            org.json.JSONArray arr = new org.json.JSONArray(json);
+            JSONArray arr = new JSONArray(json);
             for (int i = 0; i < arr.length(); i++) {
-                org.json.JSONObject o = arr.getJSONObject(i);
+                JSONObject o = arr.getJSONObject(i);
                 route.add(new double[] { o.getDouble("lat"), o.getDouble("lng") });
             }
         } catch (Exception ignored) {}
@@ -272,10 +392,10 @@ public final class MainActivity extends Activity {
     }
 
     private void saveRoute() {
-        org.json.JSONArray arr = new org.json.JSONArray();
+        JSONArray arr = new JSONArray();
         try {
             for (double[] p : route) {
-                org.json.JSONObject o = new org.json.JSONObject();
+                JSONObject o = new JSONObject();
                 o.put("lat", p[0]); o.put("lng", p[1]);
                 arr.put(o);
             }
@@ -324,8 +444,8 @@ public final class MainActivity extends Activity {
         double la = lat(), ln = lng();
         if (!valid(la, ln)) { toast("坐标无效"); return; }
         try {
-            org.json.JSONArray arr = new org.json.JSONArray(store.favorites());
-            org.json.JSONObject o = new org.json.JSONObject();
+            JSONArray arr = new JSONArray(store.favorites());
+            JSONObject o = new JSONObject();
             o.put("lat", la); o.put("lng", ln);
             arr.put(o);
             store.setFavorites(arr.toString());
@@ -349,6 +469,85 @@ public final class MainActivity extends Activity {
     private void refreshStatus() {
         String running = store.running() ? "模拟运行中" : "未运行";
         statusText.setText(running + "\n" + MockStatus.describe(this) + "\n" + MockStatus.locationProviderHint());
+    }
+
+    private String versionName() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return pi.versionName == null ? "0" : pi.versionName;
+        } catch (Exception e) { return "0"; }
+    }
+
+    private static int compareVersion(String a, String b) {
+        String[] pa = a.replaceFirst("^v", "").split("[.-]");
+        String[] pb = b.replaceFirst("^v", "").split("[.-]");
+        int n = Math.max(pa.length, pb.length);
+        for (int i = 0; i < n; i++) {
+            int va = 0, vb = 0;
+            try { va = i < pa.length ? Integer.parseInt(pa[i]) : 0; } catch (Exception ignored) {}
+            try { vb = i < pb.length ? Integer.parseInt(pb[i]) : 0; } catch (Exception ignored) {}
+            if (va != vb) return va > vb ? 1 : -1;
+        }
+        return 0;
+    }
+
+    /** Checks the latest GitHub release and offers the APK download when a newer version exists. */
+    private void checkUpdate() {
+        toast("正在检查更新…");
+        new Thread(() -> {
+            try {
+                URL u = new URL("https://api.github.com/repos/gagapanda/reloc-suite/releases/latest");
+                HttpURLConnection c = (HttpURLConnection) u.openConnection();
+                c.setConnectTimeout(10000);
+                c.setReadTimeout(10000);
+                c.setRequestProperty("User-Agent", "RelocSuite-Android");
+                if (c.getResponseCode() != 200) throw new RuntimeException("HTTP " + c.getResponseCode());
+                StringBuilder sb = new StringBuilder();
+                try (BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) {
+                    String line;
+                    while ((line = br.readLine()) != null) sb.append(line);
+                }
+                JSONObject root = new JSONObject(sb.toString());
+                String tag = root.optString("tag_name", "");
+                String notes = root.optString("body", "");
+                String apkUrl = "";
+                JSONArray assets = root.optJSONArray("assets");
+                if (assets != null) {
+                    for (int i = 0; i < assets.length(); i++) {
+                        JSONObject a = assets.getJSONObject(i);
+                        if (a.optString("name", "").endsWith(".apk")) {
+                            apkUrl = a.optString("browser_download_url", "");
+                            break;
+                        }
+                    }
+                }
+                String finalTag = tag, finalNotes = notes, finalUrl = apkUrl;
+                runOnUiThread(() -> showUpdateResult(finalTag, finalNotes, finalUrl));
+            } catch (Exception e) {
+                runOnUiThread(() -> toast("检查更新失败：" + e.getMessage()));
+            }
+        }).start();
+    }
+
+    private void showUpdateResult(String tag, String notes, String apkUrl) {
+        String current = versionName();
+        if (tag.isEmpty() || compareVersion(tag, current) <= 0) {
+            toast("当前已是最新版本 v" + current);
+            return;
+        }
+        String msg = notes.trim();
+        if (msg.length() > 700) msg = msg.substring(0, 700) + "…";
+        if (msg.isEmpty()) msg = "发现新版本，是否前往下载？";
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
+                .setTitle("发现新版本 " + tag)
+                .setMessage(msg)
+                .setNegativeButton("取消", null);
+        if (!apkUrl.isEmpty()) {
+            b.setPositiveButton("下载", (d, w) -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl))));
+        } else {
+            b.setPositiveButton("打开发布页", (d, w) -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/gagapanda/reloc-suite/releases/latest"))));
+        }
+        b.show();
     }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }

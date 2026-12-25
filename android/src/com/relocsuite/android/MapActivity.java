@@ -3,7 +3,9 @@ package com.relocsuite.android;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -34,6 +36,10 @@ public final class MapActivity extends Activity {
         webView.setWebViewClient(new WebViewClient());
         webView.addJavascriptInterface(new Bridge(), "AndroidMap");
         setContentView(webView);
+        if (Build.VERSION.SDK_INT >= 23) {
+            getWindow().setStatusBarColor(0xFFF8FAFC);
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        }
         webView.loadUrl("file:///android_asset/map.html");
 
         String lat = getIntent().getStringExtra(EXTRA_LAT);
@@ -51,6 +57,11 @@ public final class MapActivity extends Activity {
     }
 
     private final class Bridge {
+        @JavascriptInterface
+        public void confirm(final String lat, final String lng, final String name) {
+            usePoint(lat, lng, name);
+        }
+
         @JavascriptInterface
         public void usePoint(final String lat, final String lng, final String name) {
             runOnUiThread(() -> {

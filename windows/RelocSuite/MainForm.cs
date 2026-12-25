@@ -923,7 +923,8 @@ public sealed class MainForm : Form
             SetClick(Btn("导出 GPX…"), ExportGpx),
             SetClick(Btn("导入 GPX…"), ImportGpx),
             SetClick(Btn("打开数据目录"), () => Process.Start(new ProcessStartInfo(AppPaths.DataDir) { UseShellExecute = true })),
-            SetClick(Btn("打开 toolkit 目录"), () => { Directory.CreateDirectory(AppPaths.ToolkitDir); Process.Start(new ProcessStartInfo(AppPaths.ToolkitDir) { UseShellExecute = true }); })
+            SetClick(Btn("打开 toolkit 目录"), () => { Directory.CreateDirectory(AppPaths.ToolkitDir); Process.Start(new ProcessStartInfo(AppPaths.ToolkitDir) { UseShellExecute = true }); }),
+            SetClick(Btn("检查更新", true), CheckUpdate)
         ));
         stack.Controls.Add(Lbl("数据目录：" + AppPaths.DataDir, MutedCol, new Font("Microsoft YaHei UI", 9f)));
         stack.Controls.Add(Lbl("把 adb.exe、python.exe 或 mobiledevice3.exe 放到 exe 同目录的 toolkit 文件夹即可免配置。", MutedCol, new Font("Microsoft YaHei UI", 9f)));
@@ -983,6 +984,53 @@ public sealed class MainForm : Form
         _ios = new IosController();
         RefreshAllStatus();
         Log("工具路径已应用。");
+    }
+
+    private static int CompareVersion(string a, string b)
+    {
+        var pa = a.TrimStart('v', 'V').Split('.', '-');
+        var pb = b.TrimStart('v', 'V').Split('.', '-');
+        var n = Math.Max(pa.Length, pb.Length);
+        for (var i = 0; i < n; i++)
+        {
+            int va = 0, vb = 0;
+            if (i < pa.Length) int.TryParse(pa[i], out va);
+            if (i < pb.Length) int.TryParse(pb[i], out vb);
+            if (va != vb) return va > vb ? 1 : -1;
+        }
+        return 0;
+    }
+
+    private async void CheckUpdate()
+    {
+        Log("正在检查更新…");
+        try
+        {
+            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(12) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("RelocSuite-Windows");
+            var json = await http.GetStringAsync("https://api.github.com/repos/gagapanda/reloc-suite/releases/latest");
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            var tag = root.TryGetProperty("tag_name", out var t) ? t.GetString() ?? "" : "";
+            var notes = root.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "";
+            var html = root.TryGetProperty("html_url", out var h) ? h.GetString() ?? "" : "https://github.com/gagapanda/reloc-suite/releases/latest";
+            if (string.IsNullOrWhiteSpace(tag) || CompareVersion(tag, Program.Version) <= 0)
+            {
+                Log($"当前已是最新版本 v{Program.Version}");
+                MessageBox.Show(this, $"当前已是最新版本 v{Program.Version}", "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (notes.Length > 700) notes = notes.Substring(0, 700) + "…";
+            Log($"发现新版本 {tag}");
+            var r = MessageBox.Show(this, $"发现新版本 {tag}\n\n{notes}\n\n是否打开发布页下载？", "检查更新", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+            if (r == DialogResult.Yes)
+                Process.Start(new ProcessStartInfo(html) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Log("检查更新失败：" + ex.Message);
+            MessageBox.Show(this, "检查更新失败：" + ex.Message + "\n请检查网络连接（GitHub 可能需要代理）。", "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 
     private void ExportBackup()
