@@ -1,0 +1,210 @@
+{
+ ".github/workflows/ios.yml": {
+  "sha": "e022979254b1544c12a6817e481d2041861dd793",
+  "size": 2056
+ },
+ ".gitignore": {
+  "sha": "6046fd036e61f924fbd598a79866098af5f582f3",
+  "size": 364
+ },
+ "README.md": {
+  "sha": "bce2ecb170191bf55f0027e9574af4f23b2920a7",
+  "size": 6394
+ },
+ "android/AndroidManifest.xml": {
+  "sha": "f7132bfe07b0a8312bc1c2a2e4728ae74e4b3b94",
+  "size": 2682
+ },
+ "android/build.ps1": {
+  "sha": "668dad9f8a63458a0f941f3e516bda519e23b3b6",
+  "size": 6018
+ },
+ "android/dist/RelocSuite.apk": {
+  "sha": "ab0ee82585d839c672fd292b32d3b6d0c205a7bb",
+  "size": 74393
+ },
+ "android/dist/RelocSuite.apk.sha256": {
+  "sha": "761d8d8b72ed617260c9fb6eddc3a65028627711",
+  "size": 82
+ },
+ "android/res/drawable/ic_launcher.xml": {
+  "sha": "9cc4e9d6158cbeed7bef9b5b1322d51a9afa0e80",
+  "size": 669
+ },
+ "android/res/values/strings.xml": {
+  "sha": "4c3699e53570bfe7966c3d1c9e77824b62c49a7f",
+  "size": 117
+ },
+ "android/src/com/relocsuite/android/MainActivity.java": {
+  "sha": "b8ee227350aaa63dbd4c40fcbed20c28e5f61fe4",
+  "size": 15902
+ },
+ "android/src/com/relocsuite/android/MockStatus.java": {
+  "sha": "83de43e337fb61ad9cee8c3dfead593fda6b7f67",
+  "size": 1842
+ },
+ "android/src/com/relocsuite/android/Store.java": {
+  "sha": "11d5a98b90dcf7c83409da58fede38b602a2a50c",
+  "size": 1313
+ },
+ "android/src/com/relocsuite/android/receiver/LocationCommandReceiver.java": {
+  "sha": "82b0edc65b5966a6371278759ea7a787f2cb32f2",
+  "size": 1746
+ },
+ "android/src/com/relocsuite/android/service/MockLocationService.java": {
+  "sha": "491ee38b538de366857f6ab33d8406dd76248c7f",
+  "size": 6735
+ },
+ "dist/RelocSuite.apk": {
+  "sha": "ab0ee82585d839c672fd292b32d3b6d0c205a7bb",
+  "size": 74393
+ },
+ "ios/README.md": {
+  "sha": "5cf19c7eac5a57af63f88414e3b79874b44bdec5",
+  "size": 1888
+ },
+ "ios/RelocSuite/Assets.xcassets/AccentColor.colorset/Contents.json": {
+  "sha": "579cbf7ad083dbd50549bee445bc5d851522ae7b",
+  "size": 329
+ },
+ "ios/RelocSuite/Assets.xcassets/AppIcon.appiconset/Contents.json": {
+  "sha": "27a4f38147b758af7516f19fb1fc593acc98f0f1",
+  "size": 213
+ },
+ "ios/RelocSuite/Assets.xcassets/Contents.json": {
+  "sha": "73c00596a7fca3f3d4bdd64053b69d86745f9e10",
+  "size": 63
+ },
+ "ios/RelocSuite/ContentView.swift": {
+  "sha": "9577689d52abb370341fcb2acb427b5bbea65567",
+  "size": 21296
+ },
+ "ios/RelocSuite/GPX.swift": {
+  "sha": "91f71dbbebf4cef2e5fb6f4aaa20b5a9bcec3b79",
+  "size": 8007
+ },
+ "ios/RelocSuite/Geo.swift": {
+  "sha": "279a8998b9f7feeb7926e1b588e1c37fd3580d5e",
+  "size": 10215
+ },
+ "ios/RelocSuite/Info.plist": {
+  "sha": "9c0c7a8590bcfaa386d9971c284a6e00b3f654c8",
+  "size": 3754
+ },
+ "ios/RelocSuite/Models.swift": {
+  "sha": "3c98d3398ac4e0e8f7b4ee7523ecd67af4248751",
+  "size": 6038
+ },
+ "ios/RelocSuite/PersistStore.swift": {
+  "sha": "2f15a1f4edc342868e25b1e56b7f4ad0b47f330a",
+  "size": 2266
+ },
+ "ios/RelocSuite/RelocStore.swift": {
+  "sha": "a30dee78704db5a7574ccce7da848381f2c6dac6",
+  "size": 12799
+ },
+ "ios/RelocSuite/RelocSuiteApp.swift": {
+  "sha": "000ead521e527535de78215725dc5c2fee6cb025",
+  "size": 1149
+ },
+ "ios/project.yml": {
+  "sha": "b27debe9ed6fce000fc48b2971ee03bab7456c90",
+  "size": 1109
+ },
+ "windows/Installer/Program.cs": {
+  "sha": "5ea17126b9b36795e891af34cfaa4f5eaf1bfb21",
+  "size": 5740
+ },
+ "windows/Installer/RelocSuiteSetup.csproj": {
+  "sha": "c1702707e7b4e6ff3e57e703f72d68dbc2e34b0a",
+  "size": 1114
+ },
+ "windows/Installer/SetupForm.cs": {
+  "sha": "a1d8822fc8e24d188709adad40644fb1983d9a10",
+  "size": 4847
+ },
+ "windows/Installer/app.manifest": {
+  "sha": "83afaed5062ecd33c09e2223ea27d3e721912bac",
+  "size": 462
+ },
+ "windows/RelocSuite/Assets/app.ico": {
+  "sha": "dcd1c1c70976ca4a2106b55d6eb93b704685941f",
+  "size": 4286
+ },
+ "windows/RelocSuite/Core.cs": {
+  "sha": "be2d0387e551e4ed3c9ae4d3b1ea4e569dd392c3",
+  "size": 16396
+ },
+ "windows/RelocSuite/Geo.cs": {
+  "sha": "138208a9fe6fc73ee3abe97a871946703667cede",
+  "size": 5708
+ },
+ "windows/RelocSuite/Gpx.cs": {
+  "sha": "12f64b6c63b308ab1ee9c50e8703acf6939805bd",
+  "size": 2118
+ },
+ "windows/RelocSuite/IconFactory.cs": {
+  "sha": "d0f4fec65c3867dc17d630dd46a2d73fa5b91cd5",
+  "size": 4321
+ },
+ "windows/RelocSuite/MainForm.cs": {
+  "sha": "d20697c27c210d8bbef459465035cf79a016383b",
+  "size": 51946
+ },
+ "windows/RelocSuite/Program.cs": {
+  "sha": "84cce2640abc291c14714dea448b4df5972fe702",
+  "size": 3383
+ },
+ "windows/RelocSuite/RelocSuite.csproj": {
+  "sha": "b92c533a2c3a69d4818673ccd813e43fb2aa5182",
+  "size": 1026
+ },
+ "windows/RelocSuite/Store.cs": {
+  "sha": "183171a2ce1bcc27edac250aad0f9da01ec30f39",
+  "size": 6185
+ },
+ "windows/RelocSuite/app.manifest": {
+  "sha": "2012fa48e9a59e52232504cefddeaeb04c20dba5",
+  "size": 648
+ },
+ "windows/RelocSuiteTests/Program.cs": {
+  "sha": "807a0922cb8ec62f48b993e360f444589df99889",
+  "size": 3826
+ },
+ "windows/RelocSuiteTests/RelocSuiteTests.csproj": {
+  "sha": "ed820964ebc540d6acc762553368a9cd5f109567",
+  "size": 621
+ },
+ "windows/app.ico": {
+  "sha": "dcd1c1c70976ca4a2106b55d6eb93b704685941f",
+  "size": 4286
+ },
+ "windows/selftest.txt": {
+  "sha": "98879f4adb0ed6ca452c7d9e20c6fdb2715cd512",
+  "size": 293
+ },
+ "windows/version.txt": {
+  "sha": "fcfa9d7dfa00f64dcba4180e96a57ab28b9332ef",
+  "size": 17
+ },
+ "android/assets/leaflet.css": {
+  "sha": "2961b7618a57617d1015d31d2094c425c3d86ce9",
+  "size": 14806
+ },
+ "android/assets/leaflet.js": {
+  "sha": "a3bf693d0fcaff885cc5f21b3a699aaa567b3533",
+  "size": 147552
+ },
+ "android/assets/map.html": {
+  "sha": "6042ee857a2c5e305fbaa005757cf078aa1bd226",
+  "size": 7558
+ },
+ "android/src/com/relocsuite/android/MapActivity.java": {
+  "sha": "8773ecbbf826af646f2e83467bf9e03f9c47ae3c",
+  "size": 2914
+ },
+ "ios/RelocSuite/Assets.xcassets/AppIcon.appiconset/icon-1024.png": {
+  "sha": "f829e240b8433a5dcf7e33132da50b3ac3c32b5a",
+  "size": 7363
+ }
+}

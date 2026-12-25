@@ -230,17 +230,17 @@ public sealed class MainForm : Form
         _pages.Add(page);
         _content.Controls.Add(page);
 
-        var coordCard = Card(214);
-        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 4, BackColor = Color.Transparent };
+        var coordCard = Card(330);
+        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 5, BackColor = Color.Transparent };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 96));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 96));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        for (var i = 0; i < 4; i++) grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        foreach (var h in new[] { 42, 42, 62, 44, 44 }) grid.RowStyles.Add(new RowStyle(SizeType.Absolute, h));
         grid.Controls.Add(Lbl("纬度 Lat", MutedCol), 0, 0);
-        _latBox = Box("39.908722"); grid.Controls.Add(_latBox, 1, 0);
+        _latBox = Box("30.568071"); grid.Controls.Add(_latBox, 1, 0);
         grid.Controls.Add(Lbl("经度 Lng", MutedCol), 2, 0);
-        _lngBox = Box("116.397499"); grid.Controls.Add(_lngBox, 3, 0);
+        _lngBox = Box("104.199646"); grid.Controls.Add(_lngBox, 3, 0);
         grid.Controls.Add(Lbl("坐标系", MutedCol), 0, 1);
         _datumBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, BackColor = Color.FromArgb(15, 23, 42), ForeColor = TextCol, FlatStyle = FlatStyle.Flat, Margin = new Padding(0, 0, 8, 8), Height = 30 };
         _datumBox.Items.AddRange(new object[] { "WGS-84", "GCJ-02", "BD-09" });
@@ -252,17 +252,24 @@ public sealed class MainForm : Form
         grid.Controls.Add(Lbl("WGS-84 结果", MutedCol), 0, 2);
         _convertedBox = Box("", true); _convertedBox.ReadOnly = true; _convertedBox.Height = 54; _convertedBox.Font = new Font("Consolas", 9f);
         grid.SetColumnSpan(_convertedBox, 3); grid.Controls.Add(_convertedBox, 1, 2);
-        grid.SetRowSpan(_convertedBox, 2);
 
         var actions = Row(
             Btn("转换并刷新", true) is var b1 ? SetClick(b1, () => UpdateConverted(true)) : b1,
             SetClick(Btn("复制 reloc:// 分享链接"), CopyShareLink),
             SetClick(Btn("在 OpenStreetMap 打开"), OpenMap),
+            SetClick(Btn("在高德地图打开"), OpenAmap),
             SetClick(Btn("保存为收藏"), SaveFavorite),
             SetClick(Btn("加入当前路线"), AddToRoute)
         );
         grid.Controls.Add(actions, 0, 3);
         grid.SetColumnSpan(actions, 4);
+        var presetRow = Row(
+            Lbl("川师快捷点：", MutedCol),
+            SetClick(Btn("成龙校区"), () => SetPreset("四川师范大学成龙校区", 30.568071, 104.199646)),
+            SetClick(Btn("狮子山校区"), () => SetPreset("四川师范大学狮子山校区", 30.612683, 104.120209))
+        );
+        grid.Controls.Add(presetRow, 0, 4);
+        grid.SetColumnSpan(presetRow, 4);
         coordCard.Controls.Add(grid);
         page.Controls.Add(coordCard);
 
@@ -342,6 +349,28 @@ public sealed class MainForm : Form
             Process.Start(new ProcessStartInfo($"https://www.openstreetmap.org/?mlat={Geo.Format(lat)}&mlon={Geo.Format(lng)}#map=17/{Geo.Format(lat)}/{Geo.Format(lng)}") { UseShellExecute = true });
         }
         catch (Exception ex) { Log("打开地图失败：" + ex.Message); }
+    }
+
+    /// <summary>Opens AMap (Gaode) web/app marker page using GCJ-02 coordinates.</summary>
+    private void OpenAmap()
+    {
+        if (!TryGetWgs84(out var lat, out var lng)) { Log("坐标无效，无法打开地图。"); return; }
+        try
+        {
+            var (gLat, gLng) = Geo.Wgs84ToGcj02(lat, lng);
+            var name = Uri.EscapeDataString("Reloc Suite 目标点");
+            Process.Start(new ProcessStartInfo($"https://uri.amap.com/marker?position={Geo.Format(gLng)},{Geo.Format(gLat)}&name={name}&coordinate=gaode&callnative=1") { UseShellExecute = true });
+        }
+        catch (Exception ex) { Log("打开高德地图失败：" + ex.Message); }
+    }
+
+    private void SetPreset(string name, double lat, double lng)
+    {
+        _latBox.Text = Geo.Format(lat);
+        _lngBox.Text = Geo.Format(lng);
+        _datumBox.SelectedIndex = 0;
+        UpdateConverted();
+        Log($"已选择常用地点：{name}（WGS-84 {Geo.Format(lat)}, {Geo.Format(lng)}）");
     }
 
     private void SaveFavorite()
@@ -809,9 +838,9 @@ public sealed class MainForm : Form
         var pkg = _packageBox.Text.Trim();
         var args = new List<string>
         {
-            "shell", "am", "broadcast", "-a", "com.relocsuite.android.SET_LOCATION",
-            "-n", $"{pkg}/.receiver.LocationCommandReceiver",
-            "--es", "lat", Geo.Format(lat), "--es", "lng", Geo.Format(lng)
+            "shell", "am", "start", "-n", $"{pkg}/.MainActivity",
+            "--es", "lat", Geo.Format(lat), "--es", "lng", Geo.Format(lng),
+            "--ez", "autostart", "true"
         };
         if (!string.IsNullOrWhiteSpace(altitude)) { args.Add("--es"); args.Add("alt"); args.Add(altitude.Trim()); }
         var r = _android.RunAdb(_selectedSerial, args.ToArray());
@@ -832,7 +861,7 @@ public sealed class MainForm : Form
     {
         if (string.IsNullOrEmpty(_selectedSerial)) { Log("请先选择 Android 设备。"); return; }
         var pkg = _packageBox.Text.Trim();
-        var r = _android.RunAdb(_selectedSerial, "shell", "am", "broadcast", "-a", "com.relocsuite.android.STOP_LOCATION", "-n", $"{pkg}/.receiver.LocationCommandReceiver");
+        var r = _android.RunAdb(_selectedSerial, "shell", "am", "start", "-n", $"{pkg}/.MainActivity", "--ez", "stop", "true");
         Log("已停止 Android 模拟：" + r.Combined);
     }
 
@@ -1043,4 +1072,3 @@ public static class PromptDialog
         return form.ShowDialog(owner) == DialogResult.OK ? box.Text : "";
     }
 }
-

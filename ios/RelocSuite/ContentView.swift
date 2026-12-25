@@ -91,6 +91,22 @@ struct PositionView: View {
                 }
                 .pickerStyle(SegmentedPickerStyle())
             }
+            HStack(spacing: 10) {
+                Button("川师成龙校区") {
+                    store.latitudeText = "30.568071"
+                    store.longitudeText = "104.199646"
+                    store.datum = .wgs84
+                    store.startPreview()
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                Button("川师狮子山校区") {
+                    store.latitudeText = "30.612683"
+                    store.longitudeText = "104.120209"
+                    store.datum = .wgs84
+                    store.startPreview()
+                }
+                .buttonStyle(SecondaryButtonStyle())
+            }
             if let p = store.inputPoint {
                 converted(p)
             } else {

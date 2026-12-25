@@ -31,6 +31,7 @@ public final class MainActivity extends Activity {
     private EditText latInput, lngInput, altInput;
     private TextView statusText, routeInfo;
     private Store store;
+    private static final int REQ_MAP = 100;
     private final java.util.ArrayList<double[]> route = new java.util.ArrayList<>();
 
     @Override protected void onCreate(Bundle savedInstanceState) {
@@ -52,6 +53,17 @@ public final class MainActivity extends Activity {
 
     private void handleIntent(Intent intent) {
         if (intent == null) return;
+        // Windows console (adb) path: bring the activity up and optionally start/stop right away.
+        String extraLat = intent.getStringExtra("lat");
+        String extraLng = intent.getStringExtra("lng");
+        if (extraLat != null && extraLng != null) {
+            latInput.setText(extraLat);
+            lngInput.setText(extraLng);
+            String extraAlt = intent.getStringExtra("alt");
+            if (extraAlt != null) altInput.setText(extraAlt);
+            if (intent.getBooleanExtra("autostart", false)) startSimulation();
+        }
+        if (intent.getBooleanExtra("stop", false)) stopSimulation();
         Uri data = intent.getData();
         if (data != null && "reloc".equals(data.getScheme())) {
             String host = data.getHost();
@@ -86,12 +98,18 @@ public final class MainActivity extends Activity {
         root.addView(body("位置模拟工作台 · 手动设置或通过 USB 控制台发送", Color.rgb(148, 163, 184)));
 
         root.addView(section("目标坐标"));
-        latInput = input("纬度 (-90~90)", "39.908722");
-        lngInput = input("经度 (-180~180)", "116.397499");
+        latInput = input("纬度 WGS-84 (-90~90)", "30.568071");
+        lngInput = input("经度 WGS-84 (-180~180)", "104.199646");
         altInput = input("海拔（可选）", "");
         root.addView(latInput);
         root.addView(lngInput);
         root.addView(altInput);
+
+        LinearLayout mapRow = row();
+        mapRow.addView(primary("地图选点", v -> openMapPicker()));
+        mapRow.addView(secondary("成龙校区", v -> setPreset("四川师范大学成龙校区", 30.568071, 104.199646)));
+        mapRow.addView(secondary("狮子山校区", v -> setPreset("四川师范大学狮子山校区", 30.612683, 104.120209)));
+        root.addView(mapRow);
 
         LinearLayout buttons = row();
         buttons.addView(primary("开始模拟", v -> startSimulation()));
@@ -124,8 +142,32 @@ public final class MainActivity extends Activity {
         root.addView(b3);
 
         root.addView(section("提示"));
-        root.addView(body("1. 安卓 12+ 需到系统「开发者选项 → 选择模拟位置信息应用」选中 Reloc Suite；\n2. 部分应用（微信、小程序、打卡类）会检测模拟标记或读取传感器，本应用不保证绕过；\n3. 仅用于自有设备的功能测试与学习。", Color.rgb(148, 163, 184)));
+        root.addView(body("1. 安卓 12+ 需到系统「开发者选项 → 选择模拟位置信息应用」选中 Reloc Suite；\n2. 地图使用高德瓦片（GCJ-02），点选后自动换算为 WGS-84 再模拟；\n3. 部分应用（微信、小程序、打卡类）会检测模拟标记或读取传感器，本应用不保证绕过；\n4. 仅用于自有设备的功能测试与学习。", Color.rgb(148, 163, 184)));
         return scroll;
+    }
+
+    private void setPreset(String name, double lat, double lng) {
+        latInput.setText(String.format(Locale.US, "%.6f", lat));
+        lngInput.setText(String.format(Locale.US, "%.6f", lng));
+        toast("已选择：" + name);
+    }
+
+    private void openMapPicker() {
+        startActivityForResult(MapActivity.createIntent(this, latInput.getText().toString(), lngInput.getText().toString(), "当前"), REQ_MAP);
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_MAP && resultCode == RESULT_OK && data != null) {
+            String lat = data.getStringExtra(MapActivity.RESULT_LAT);
+            String lng = data.getStringExtra(MapActivity.RESULT_LNG);
+            String name = data.getStringExtra(MapActivity.RESULT_NAME);
+            if (lat != null && lng != null) {
+                latInput.setText(lat);
+                lngInput.setText(lng);
+                toast("已从地图选点" + (name == null || name.isEmpty() ? "" : "：" + name));
+            }
+        }
     }
 
     private TextView title(String text, int size, int color) {

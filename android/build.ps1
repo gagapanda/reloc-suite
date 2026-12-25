@@ -57,7 +57,10 @@ Push-Location $root
 try {
     & $aapt2 compile --dir res -o (Join-Path $build 'res.zip')
     if ($LASTEXITCODE -ne 0) { throw 'aapt2 compile failed' }
-    & $aapt2 link -o (Join-Path $build 'base.apk') -I $androidJar --manifest AndroidManifest.xml (Join-Path $build 'res.zip') --java (Join-Path $build 'gen') --min-sdk-version 26 --target-sdk-version 34
+    $assetsDir = Join-Path $root 'assets'
+    $assetArgs = @()
+    if (Test-Path $assetsDir) { $assetArgs = @('-A', $assetsDir) }
+    & $aapt2 link -o (Join-Path $build 'base.apk') -I $androidJar --manifest AndroidManifest.xml (Join-Path $build 'res.zip') @assetArgs --java (Join-Path $build 'gen') --min-sdk-version 26 --target-sdk-version 34
     if ($LASTEXITCODE -ne 0) { throw 'aapt2 link failed' }
 
     $sources = New-Object System.Collections.Generic.List[string]

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>地图选点</title>
+<link rel="stylesheet" href="leaflet.css">
+<style>
+  html, body, #map { height: 100%; margin: 0; padding: 0; background: #0b1220; }
+  #map { padding-bottom: 118px; box-sizing: border-box; }
+  .leaflet-control-attribution { display: none; }
+  .leaflet-top { top: 54px; }
+  .leaflet-bottom { bottom: 126px; }
+  .topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+    padding: 10px 12px; display: flex; gap: 8px; flex-wrap: wrap;
+    background: linear-gradient(180deg, rgba(11,18,32,.96), rgba(11,18,32,.75) 70%, rgba(11,18,32,0));
+    color: #e5e7eb; font: 14px -apple-system, "Noto Sans SC", sans-serif;
+  }
+  .chip {
+    background: #1e293b; color: #e5e7eb; border: 1px solid #334155; border-radius: 16px;
+    padding: 7px 12px; font-size: 13px; cursor: pointer;
+  }
+  .chip.active { background: #38bdf8; color: #08101e; border-color: #38bdf8; font-weight: 600; }
+  .bottom {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000;
+    padding: 12px 14px 18px; background: rgba(11,18,32,.97);
+    border-top: 1px solid #24304a; color: #e5e7eb; font: 14px -apple-system, "Noto Sans SC", sans-serif;
+  }
+  .coords { font-family: Consolas, monospace; font-size: 13px; line-height: 1.5; color: #cbd5e1; margin-bottom: 8px; white-space: pre-line; }
+  .pick {
+    width: 100%; height: 44px; border: 0; border-radius: 10px; background: #38bdf8; color: #08101e;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  .pick:disabled { opacity: .4; }
+  .pin {
+    width: 26px; height: 26px; border-radius: 50%; background: #38bdf8; border: 3px solid #fff;
+    box-shadow: 0 0 0 4px rgba(56,189,248,.28); box-sizing: border-box;
+  }
+  .note { font-size: 12px; color: #94a3b8; margin-bottom: 8px; }
+  .map-cycle { position: fixed; right: 12px; top: 62px; z-index: 1000; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <button class="chip active" id="c-cheng" onclick="goPreset('cheng')">川师成龙校区</button>
+  <button class="chip" id="c-shi" onclick="goPreset('shi')">川师狮子山校区</button>
+  <button class="chip" onclick="locateMe()">回到标记</button>
+  <span id="preset-name" style="margin-left:auto;align-self:center;color:#94a3b8;font-size:12px;"></span>
+</div>
+<div id="map"></div>
+<div class="bottom">
+  <div class="note">点地图任意位置选点；地图为高德瓦片（GCJ-02），已自动换算为 WGS-84 发送给模拟定位。</div>
+  <div class="coords" id="coords">点击地图选择位置</div>
+  <button class="pick" id="pick" onclick="usePoint()" disabled>使用此点</button>
+</div>
+<script src="leaflet.js"></script>
+<script>
+// GCJ-02 <-> WGS-84 conversion (same algorithm as the app's Geo helpers).
+var PI = Math.PI, A = 6378245.0, EE = 0.00669342162296594323;
+function outOfChina(lat, lng) { return lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271; }
+function tLat(x, y) {
+  var r = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
+  r += (20.0 * Math.sin(6.0 * x * PI) + 20.0 * Math.sin(2.0 * x * PI)) * 2.0 / 3.0;
+  r += (20.0 * Math.sin(y * PI) + 40.0 * Math.sin(y / 3.0 * PI)) * 2.0 / 3.0;
+  r += (160.0 * Math.sin(y / 12.0 * PI) + 320.0 * Math.sin(y * PI / 30.0)) * 2.0 / 3.0;
+  return r;
+}
+function tLng(x, y) {
+  var r = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
+  r += (20.0 * Math.sin(6.0 * x * PI) + 20.0 * Math.sin(2.0 * x * PI)) * 2.0 / 3.0;
+  r += (20.0 * Math.sin(x * PI) + 40.0 * Math.sin(x / 3.0 * PI)) * 2.0 / 3.0;
+  r += (150.0 * Math.sin(x / 12.0 * PI) + 300.0 * Math.sin(x / 30.0 * PI)) * 2.0 / 3.0;
+  return r;
+}
+function wgs2gcj(lat, lng) {
+  if (outOfChina(lat, lng)) return [lat, lng];
+  var dLat = tLat(lng - 105.0, lat - 35.0), dLng = tLng(lng - 105.0, lat - 35.0);
+  var radLat = lat / 180.0 * PI, magic = Math.sin(radLat);
+  magic = 1 - EE * magic * magic;
+  var sqrtMagic = Math.sqrt(magic);
+  dLat = dLat * 180.0 / ((A * (1 - EE)) / (magic * sqrtMagic) * PI);
+  dLng = dLng * 180.0 / (A / sqrtMagic * Math.cos(radLat) * PI);
+  return [lat + dLat, lng + dLng];
+}
+function gcj2wgs(lat, lng) {
+  if (outOfChina(lat, lng)) return [lat, lng];
+  var wLat = lat, wLng = lng;
+  for (var i = 0; i < 30; i++) {
+    var g = wgs2gcj(wLat, wLng);
+    var dLat = g[0] - lat, dLng = g[1] - lng;
+    if (Math.abs(dLat) < 1e-10 && Math.abs(dLng) < 1e-10) break;
+    wLat -= dLat; wLng -= dLng;
+  }
+  return [wLat, wLng];
+}
+
+// WGS-84 presets (OSM campus centroids, verified via Overpass).
+var PRESETS = {
+  cheng: { name: '四川师范大学成龙校区', wgs: [30.568071, 104.199646] },
+  shi:   { name: '四川师范大学狮子山校区', wgs: [30.612683, 104.120209] }
+};
+var current = { wgs: null, gcj: null, name: '' };
+var map, marker;
+
+function initMap() {
+  map = L.map('map', { zoomControl: true, attributionControl: false, minZoom: 10, maxZoom: 19 })
+    .setView([30.590, 104.160], 13);
+  L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+    subdomains: '1234', maxZoom: 19, minZoom: 10
+  }).addTo(map);
+  L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
+  map.on('click', function (e) {
+    pickGcj(e.latlng.lat, e.latlng.lng);
+  });
+  goPreset('cheng', true);
+}
+
+function markerIcon() {
+  return L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [26, 26], iconAnchor: [13, 13] });
+}
+
+function setMarker(gcj, zoom) {
+  if (!marker) marker = L.marker(gcj, { icon: markerIcon() }).addTo(map);
+  else marker.setLatLng(gcj);
+  if (zoom) map.setView(gcj, zoom);
+}
+
+function pickGcj(gLat, gLng) {
+  var w = gcj2wgs(gLat, gLng);
+  current.wgs = w;
+  current.gcj = [gLat, gLng];
+  current.name = '';
+  updateUi();
+  setMarker([gLat, gLng], 0);
+}
+function pickWgs(lat, lng, name) {
+  current.wgs = [lat, lng];
+  current.gcj = wgs2gcj(lat, lng);
+  current.name = name || '';
+  updateUi();
+  setMarker(current.gcj, 16);
+}
+function goPreset(key, silent) {
+  var p = PRESETS[key];
+  if (!p) return;
+  pickWgs(p.wgs[0], p.wgs[1], p.name);
+  document.getElementById('c-cheng').className = 'chip' + (key === 'cheng' ? ' active' : '');
+  document.getElementById('c-shi').className = 'chip' + (key === 'shi' ? ' active' : '');
+  if (silent) return;
+}
+function locateMe() {
+  if (!current.gcj) return;
+  map.setView(current.gcj, Math.max(map.getZoom(), 16));
+}
+function updateUi() {
+  var w = current.wgs;
+  document.getElementById('preset-name').textContent = current.name || '地图选点';
+  var lines = [];
+  if (current.name) lines.push(current.name);
+  lines.push('WGS-84（发送值）  ' + w[0].toFixed(6) + ', ' + w[1].toFixed(6));
+  lines.push('地图坐标（GCJ-02） ' + current.gcj[0].toFixed(6) + ', ' + current.gcj[1].toFixed(6));
+  document.getElementById('coords').textContent = lines.join('\n');
+  document.getElementById('pick').disabled = false;
+}
+function usePoint() {
+  if (!current.wgs) return;
+  var name = current.name || '地图选点';
+  if (window.AndroidMap && window.AndroidMap.usePoint) {
+    window.AndroidMap.usePoint(current.wgs[0].toFixed(6), current.wgs[1].toFixed(6), name);
+  }
+}
+// Called from Android when the activity opens with an existing coordinate.
+window.setInitial = function (lat, lng, name) {
+  pickWgs(Number(lat), Number(lng), name || '');
+};
+document.addEventListener('DOMContentLoaded', initMap);
+</script>
+</body>
+</html>
