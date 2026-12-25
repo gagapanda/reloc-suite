@@ -43,6 +43,7 @@ if ($aapt2) { $buildTools = Split-Path -Parent $aapt2 }
 $d8 = Find-Tool 'd8.bat' @((Join-Path $buildTools 'd8.bat'))
 $zipalign = Find-Tool 'zipalign.exe' @((Join-Path $buildTools 'zipalign.exe'))
 $apksigner = Find-Tool 'apksigner.bat' @((Join-Path $buildTools 'apksigner.bat'))
+$xposedJar = Join-Path $root 'libs\xposed-api.jar'
 foreach ($pair in @(@('aapt2', $aapt2), @('android.jar', $androidJar), @('d8.bat', $d8), @('zipalign.exe', $zipalign), @('apksigner.bat', $apksigner))) {
     if (-not $pair[1]) { throw "$($pair[0]) not found. Install Android SDK build-tools 34.0.0 and platform android-34, or set ANDROID_HOME." }
 }
@@ -70,7 +71,9 @@ try {
     New-Item -ItemType Directory -Force -Path $classesDir | Out-Null
     $argFile = Join-Path $build 'javac.args'
     ($sources | ForEach-Object { '"' + ($_ -replace '\\', '/') + '"' }) -join "`r`n" | Set-Content -Path $argFile -Encoding ASCII
-    & $javac -source 8 -target 8 -Xlint:-options -encoding UTF-8 -classpath $androidJar -d $classesDir "@$argFile"
+    $compileCp = $androidJar
+    if (Test-Path $xposedJar) { $compileCp = "$androidJar;$xposedJar" }
+    & $javac -source 8 -target 8 -Xlint:-options -encoding UTF-8 -classpath $compileCp -d $classesDir "@$argFile"
     if ($LASTEXITCODE -ne 0) { throw 'javac failed' }
 
     $dexDir = Join-Path $build 'dex'

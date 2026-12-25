@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Intentionally empty: select the target app (e.g. WeChat) in LSPosed scope. -->
+    <string-array name="xposed_scope" />
+</resources>

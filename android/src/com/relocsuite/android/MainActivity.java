@@ -227,7 +227,7 @@ public final class MainActivity extends Activity {
         LinearLayout tipCard = card();
         tipCard.addView(title("使用提示", 15, C_TEXT));
         tipCard.addView(spacer(4));
-        tipCard.addView(body("1. 先在手机「开发者选项 → 选择模拟位置信息应用」中选择「定位工作台」。\n2. 地图选点后可点「确认」自动开始模拟；也可手动输入坐标。\n3. 部分应用会检测模拟标记或传感器，本应用不保证绕过。\n4. 仅用于自有设备的功能测试与学习。", C_MUTED));
+        tipCard.addView(body("1. 光速虚拟机内使用：先在 LSPosed 中启用「定位工作台」模块，并勾选微信等目标应用，然后重启目标应用。\n2. 地图选点后点「确认」即激活模块；模块会在目标应用进程内替换定位，无需在系统里选模拟位置应用。\n3. 普通手机使用：在「开发者选项 → 选择模拟位置信息应用」选择「定位工作台」后开始模拟。\n4. 仅用于自有设备的功能测试与学习，部分应用会检测模拟标记或传感器。", C_MUTED));
         root.addView(tipCard, mm(0, 0, 0, 0));
     }
 
@@ -429,6 +429,7 @@ public final class MainActivity extends Activity {
         Intent svc = MockLocationService.startIntent(this, la, ln, altInput.getText().toString());
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc); else startService(svc);
         store.setTarget(la, ln);
+        store.setModuleEnabled(true);
         refreshStatus();
         toast("已发送模拟位置");
     }
@@ -436,6 +437,7 @@ public final class MainActivity extends Activity {
     private void stopSimulation() {
         startService(MockLocationService.stopIntent(this));
         store.setRunning(false);
+        store.setModuleEnabled(false);
         refreshStatus();
         toast("已停止模拟");
     }
@@ -468,7 +470,8 @@ public final class MainActivity extends Activity {
 
     private void refreshStatus() {
         String running = store.running() ? "模拟运行中" : "未运行";
-        statusText.setText(running + "\n" + MockStatus.describe(this) + "\n" + MockStatus.locationProviderHint());
+        String module = store.moduleEnabled() ? "模块已激活" : "模块未激活";
+        statusText.setText(running + " · " + module + "\n" + MockStatus.describe(this) + "\n" + MockStatus.locationProviderHint());
     }
 
     private String versionName() {

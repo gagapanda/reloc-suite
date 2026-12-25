@@ -11,8 +11,8 @@ public final class Store {
         this.sp = ctx.getApplicationContext().getSharedPreferences("reloc_store", Context.MODE_PRIVATE);
     }
 
-    public double lat() { return Double.parseDouble(sp.getString("lat", "39.908722")); }
-    public double lng() { return Double.parseDouble(sp.getString("lng", "116.397499")); }
+    public double lat() { return Double.parseDouble(sp.getString("lat", "30.568071")); }
+    public double lng() { return Double.parseDouble(sp.getString("lng", "104.199646")); }
     public void setTarget(double lat, double lng) {
         sp.edit().putString("lat", String.format(java.util.Locale.US, "%.6f", lat))
                 .putString("lng", String.format(java.util.Locale.US, "%.6f", lng)).apply();
@@ -23,4 +23,7 @@ public final class Store {
     public void setRoute(String json) { sp.edit().putString("route", json).apply(); }
     public boolean running() { return sp.getBoolean("running", false); }
     public void setRunning(boolean v) { sp.edit().putBoolean("running", v).apply(); }
+    /** Separate from running(): the Xposed module should stay enabled even when host mock provider is unavailable inside a VM. */
+    public boolean moduleEnabled() { return sp.getBoolean("module_enabled", false); }
+    public void setModuleEnabled(boolean v) { sp.edit().putBoolean("module_enabled", v).apply(); }
 }
