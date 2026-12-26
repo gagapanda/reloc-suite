@@ -1,13 +1,20 @@
 package com.relocsuite.space;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.ProgressDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -20,10 +27,19 @@ import com.fvbox.lib.FCore;
 import com.fvbox.lib.common.location.FLocation;
 import com.fvbox.lib.common.pm.InstallResult;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * One-APK prototype: run WeChat inside the SpaceCore container and apply the selected
@@ -48,6 +64,16 @@ public final class MainActivity extends Activity {
     private double lat = 30.568071;
     private double lng = 104.199646;
     private String placeName = "四川师范大学成龙校区";
+    private String pendingApkPath = null;
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (pendingApkPath != null && Build.VERSION.SDK_INT >= 26
+                && getPackageManager().canRequestPackageInstalls()) {
+            uiHandler.postDelayed(this::installDownloadedApk, 600L);
+        }
+    }
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -141,6 +167,13 @@ public final class MainActivity extends Activity {
         row3.addView(secondary("仅设置位置", v -> applyLocationOnly()));
         c3.addView(row3);
         root.addView(c3, margins(dp(12)));
+
+        LinearLayout c4 = card();
+        c4.addView(cardTitle("应用更新"));
+        LinearLayout row4 = row();
+        row4.addView(primary("检查更新", v -> checkUpdate()));
+        c4.addView(row4);
+        root.addView(c4, margins(dp(12)));
 
         TextView tips = new TextView(this);
         tips.setText("说明：\n" +
@@ -292,22 +325,190 @@ public final class MainActivity extends Activity {
             FCore.get().setLocation(0, WECHAT_PKG, loc);
             return true;
         } catch (Throwable t) {
-            toast("设置虚拟位置失败：" + t);
+            runOnUiThread(() -> toast("设置虚拟位置失败：" + t));
             return false;
         }
     }
 
     private void applyLocationOnly() {
-        if (applyLocation()) toast("已写入虚拟位置");
+        toast("正在写入虚拟位置…");
+        new Thread(() -> {
+            if (applyLocation()) runOnUiThread(() -> toast("已写入虚拟位置"));
+        }, "reloc-apply-location").start();
     }
 
     private void applyAndLaunch() {
         if (!isWeChatInstalledInBox()) { toast("先把微信导入虚拟空间"); return; }
-        if (!applyLocation()) return;
+        toast("正在设置位置并启动微信…");
+        new Thread(() -> {
+            if (!applyLocation()) return;
+            try {
+                FCore.get().launchApk(WECHAT_PKG, 0);
+            } catch (Throwable t) {
+                runOnUiThread(() -> toast("启动微信失败：" + t));
+            }
+        }, "reloc-apply-launch").start();
+    }
+
+    // ---------------------------------------------------------------- in-app update
+
+    private String versionName() {
         try {
-            FCore.get().launchApk(WECHAT_PKG, 0);
-        } catch (Throwable t) {
-            toast("启动微信失败：" + t);
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return pi.versionName == null ? "0" : pi.versionName;
+        } catch (Exception e) { return "0"; }
+    }
+
+    private static int compareVersion(String a, String b) {
+        String[] pa = a.replaceFirst("^v", "").split("[.-]");
+        String[] pb = b.replaceFirst("^v", "").split("[.-]");
+        int n = Math.max(pa.length, pb.length);
+        for (int i = 0; i < n; i++) {
+            int va = 0, vb = 0;
+            try { va = i < pa.length ? Integer.parseInt(pa[i]) : 0; } catch (Exception ignored) {}
+            try { vb = i < pb.length ? Integer.parseInt(pb[i]) : 0; } catch (Exception ignored) {}
+            if (va != vb) return va > vb ? 1 : -1;
+        }
+        return 0;
+    }
+
+    /** Reads GitHub releases and picks the newest RelocSpace-<version>-poc.apk asset. */
+    private void checkUpdate() {
+        toast("正在检查更新…");
+        new Thread(() -> {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(
+                        "https://api.github.com/repos/gagapanda/reloc-suite/releases?per_page=30").openConnection();
+                c.setConnectTimeout(10000);
+                c.setReadTimeout(10000);
+                c.setRequestProperty("User-Agent", "RelocSpace-Android");
+                if (c.getResponseCode() != 200) throw new RuntimeException("HTTP " + c.getResponseCode());
+                StringBuilder sb = new StringBuilder();
+                try (BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) {
+                    String line;
+                    while ((line = br.readLine()) != null) sb.append(line);
+                }
+                JSONArray releases = new JSONArray(sb.toString());
+                Pattern pattern = Pattern.compile("^RelocSpace-([0-9]+(?:\\.[0-9]+)*)(?:-poc)?\\.apk$");
+                String bestVersion = null, bestUrl = null, bestNotes = "", bestTag = "";
+                String current = versionName();
+                for (int r = 0; r < releases.length(); r++) {
+                    JSONObject rel = releases.getJSONObject(r);
+                    JSONArray assets = rel.optJSONArray("assets");
+                    if (assets == null) continue;
+                    for (int i = 0; i < assets.length(); i++) {
+                        JSONObject a = assets.getJSONObject(i);
+                        Matcher m = pattern.matcher(a.optString("name", ""));
+                        if (!m.matches()) continue;
+                        String ver = m.group(1);
+                        if (compareVersion(ver, current) <= 0) continue;
+                        if (bestVersion == null || compareVersion(ver, bestVersion) > 0) {
+                            bestVersion = ver;
+                            bestUrl = a.optString("browser_download_url", "");
+                            bestNotes = rel.optString("body", "");
+                            bestTag = rel.optString("tag_name", "");
+                        }
+                    }
+                }
+                final String fVer = bestVersion, fUrl = bestUrl, fNotes = bestNotes, fTag = bestTag;
+                runOnUiThread(() -> {
+                    if (fVer == null || fUrl == null || fUrl.isEmpty()) {
+                        toast("当前已是最新版本 v" + versionName());
+                    } else {
+                        showUpdateDialog(fTag, fVer, fNotes, fUrl);
+                    }
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> toast("检查更新失败：" + e.getMessage()));
+            }
+        }, "relocspace-update-check").start();
+    }
+
+    private void showUpdateDialog(String tag, String version, String notes, String url) {
+        String msg = notes == null ? "" : notes.trim();
+        if (msg.length() > 700) msg = msg.substring(0, 700) + "…";
+        if (msg.isEmpty()) msg = "发现新版本 RelocSpace " + version + "，是否下载并安装？";
+        new AlertDialog.Builder(this)
+                .setTitle("发现新版本 RelocSpace " + version)
+                .setMessage(msg)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("下载并安装", (d, w) -> downloadAndInstall(url))
+                .show();
+    }
+
+    private void downloadAndInstall(String apkUrl) {
+        final ProgressDialog pd = new ProgressDialog(this);
+        pd.setMessage("正在下载更新…");
+        pd.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+        pd.setMax(100);
+        pd.setCancelable(false);
+        pd.show();
+        new Thread(() -> {
+            try {
+                File dir = new File(getCacheDir(), "update");
+                if (!dir.exists()) dir.mkdirs();
+                File out = new File(dir, "RelocSpace-update.apk");
+                HttpURLConnection c = (HttpURLConnection) new URL(apkUrl).openConnection();
+                c.setInstanceFollowRedirects(true);
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(30000);
+                c.setRequestProperty("User-Agent", "RelocSpace-Android");
+                if (c.getResponseCode() != 200) throw new RuntimeException("HTTP " + c.getResponseCode());
+                long total = c.getContentLengthLong();
+                int lastPct = -1;
+                try (InputStream in = c.getInputStream(); FileOutputStream fos = new FileOutputStream(out)) {
+                    byte[] buf = new byte[16384];
+                    long read = 0;
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        fos.write(buf, 0, n);
+                        read += n;
+                        if (total > 0) {
+                            int pct = (int) (read * 100 / total);
+                            if (pct != lastPct) {
+                                lastPct = pct;
+                                final int fp = pct;
+                                uiHandler.post(() -> { try { pd.setProgress(fp); } catch (Throwable ignored) {} });
+                            }
+                        }
+                    }
+                }
+                if (out.length() < 100000) throw new RuntimeException("下载文件不完整");
+                runOnUiThread(() -> {
+                    try { pd.dismiss(); } catch (Throwable ignored) {}
+                    pendingApkPath = out.getAbsolutePath();
+                    installDownloadedApk();
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    try { pd.dismiss(); } catch (Throwable ignored) {}
+                    toast("下载失败：" + e.getMessage());
+                });
+            }
+        }, "relocspace-update-dl").start();
+    }
+
+    private void installDownloadedApk() {
+        if (pendingApkPath == null || !new File(pendingApkPath).exists()) {
+            toast("更新包不存在，请重新检查更新");
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            toast("请允许「Reloc 空间」安装未知应用，然后返回继续安装");
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (Exception ignored) {}
+            return;
+        }
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(SpaceApkProvider.CONTENT_URI, "application/vnd.android.package-archive");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            pendingApkPath = null;
+        } catch (Exception e) {
+            toast("拉起安装失败：" + e.getMessage());
         }
     }
 

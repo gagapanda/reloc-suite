@@ -1,4 +1,4 @@
-import base64, json, os, subprocess, sys, urllib.error, urllib.request
+import base64, json, os, subprocess, sys, time, urllib.error, urllib.request
 
 ROOT = r'D:\work\Virtual location\reloc-suite'
 REPO = 'gagapanda/reloc-suite'
@@ -13,14 +13,19 @@ token = subprocess.check_output([GH, 'auth', 'token'], text=True, env=env).strip
 api = 'https://api.github.com/repos/' + REPO
 
 def req(method, url, data=None):
-    r = urllib.request.Request(url, data=json.dumps(data).encode() if data is not None else None, method=method,
-        headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json',
-                 'Content-Type': 'application/json', 'User-Agent': 'reloc-suite-push'})
-    try:
-        with urllib.request.urlopen(r, timeout=120) as resp:
-            return json.loads(resp.read())
-    except urllib.error.HTTPError as e:
-        print('HTTP ERROR', method, url, e.code, e.read().decode('utf-8', 'replace')[:500]); raise
+    for attempt in range(6):
+        r = urllib.request.Request(url, data=json.dumps(data).encode() if data is not None else None, method=method,
+            headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json',
+                     'Content-Type': 'application/json', 'User-Agent': 'reloc-suite-push'})
+        try:
+            with urllib.request.urlopen(r, timeout=180) as resp:
+                return json.loads(resp.read())
+        except urllib.error.HTTPError as e:
+            print('HTTP ERROR', method, url, e.code, e.read().decode('utf-8', 'replace')[:500]); raise
+        except Exception as e:
+            print('NET retry', attempt + 1, method, url, repr(e)[:160], flush=True)
+            time.sleep(3 * (attempt + 1))
+    raise RuntimeError('request failed after retries: ' + url)
 
 files = subprocess.check_output(['git', '-C', ROOT, 'ls-files'], text=True, env=env).splitlines()
 files = [f for f in files if f not in SKIP]
@@ -59,4 +64,3 @@ commit = req('POST', api + '/git/commits', {
 print('commit', commit['sha'])
 req('PATCH', api + '/git/refs/heads/main', {'sha': commit['sha'], 'force': True})
 print('ref updated')
-

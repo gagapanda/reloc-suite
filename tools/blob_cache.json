@@ -8,8 +8,8 @@
   "size": 419
  },
  "README.md": {
-  "sha": "bbafb04a589de1d451d59f0f74e564c8333592f7",
-  "size": 10007
+  "sha": "5d434ae7a15d5eee0c9270ed0515f9af47ad5430",
+  "size": 10334
  },
  "android/AndroidManifest.xml": {
   "sha": "4ae7c1d78c6bc5ec3961a142d04142764ea133a6",
@@ -148,8 +148,8 @@
   "size": 4321
  },
  "windows/RelocSuite/MainForm.cs": {
-  "sha": "bb6f710edc15b9f93e21299d53b923e38213e875",
-  "size": 55498
+  "sha": "b8166755ec1fecf5dd0710eeefd35ed93ac5cf85",
+  "size": 57077
  },
  "windows/RelocSuite/Program.cs": {
   "sha": "84cce2640abc291c14714dea448b4df5972fe702",
@@ -208,8 +208,8 @@
   "size": 7363
  },
  "tools/blob_cache.json": {
-  "sha": "44573467ec418ba9f40db43682202e44a60b84b6",
-  "size": 8619
+  "sha": "ce32a28441daac2e3de0f512907de8b015c37283",
+  "size": 8763
  },
  "tools/push_repo.py": {
   "sha": "9f8ba74c7a040221596b0de3ea6842e6aecba0d6",
@@ -252,8 +252,8 @@
   "size": 6206352
  },
  "space/app/src/main/AndroidManifest.xml": {
-  "sha": "dce19e134dbcae6825d81a16ec853be45e3b6ea4",
-  "size": 1428
+  "sha": "171147b8b4691eac3482bac2c01f2596d36a6bb5",
+  "size": 1729
  },
  "space/app/src/main/assets/leaflet.css": {
   "sha": "2961b7618a57617d1015d31d2094c425c3d86ce9",
@@ -268,8 +268,8 @@
   "size": 16125
  },
  "space/app/src/main/java/com/relocsuite/space/MainActivity.java": {
-  "sha": "92ffed98cf081270bf09cf970ad5a5d19af822bf",
-  "size": 13923
+  "sha": "13b18c851078a689b5eddc627b6852478d8ab26f",
+  "size": 23414
  },
  "space/app/src/main/java/com/relocsuite/space/MapActivity.java": {
   "sha": "e1923e40c06ec1e368c160ecde03d45cbd4feae8",
@@ -298,5 +298,17 @@
  "android/src/com/relocsuite/android/provider/ApkProvider.java": {
   "sha": "8b67a33fb28cd926c756e918f9316fc4b9919a72",
   "size": 1905
+ },
+ "dist/RelocSpace-1.0.1-poc.apk": {
+  "sha": "d084977b67a1bda68c9ea0de2c0c0e510e0a8643",
+  "size": 9962602
+ },
+ "dist/RelocSpace-1.0.2-poc.apk": {
+  "sha": "dc98499d01b34026126d8fdde32e8698b655ae25",
+  "size": 9963782
+ },
+ "space/app/src/main/java/com/relocsuite/space/SpaceApkProvider.java": {
+  "sha": "52b16599977384c3f4212791e442e1ceea2ea7ae",
+  "size": 1870
  }
 }
